@@ -208,17 +208,17 @@ Setelah push, pastikan perintah selesai tanpa error. Jika push ditolak karena br
 
 Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow memperbarui deployment yang sama. Membuat deployment baru tanpa sengaja dapat menghasilkan URL berbeda.
 
-## 7. Menyiapkan preview Netlify
+## 7. Menyiapkan situs Netlify
 
 Netlify hanya meng-host tampilan. Google Sheets dan Drive tetap diakses melalui Apps Script; fungsi Netlify menjadi perantara agar browser tidak perlu mengirim permintaan langsung lintas domain.
 
 1. Hubungkan repositori GitHub ke Netlify dan pilih branch `netlify-preview`, bukan `main`.
 2. Netlify membaca `netlify.toml`, membangun halaman ke `dist`, dan menerbitkan fungsi `hotspot-api`.
-3. Di pengaturan situs Netlify, tambahkan environment variable `APPS_SCRIPT_WEB_APP_URL` dengan URL deployment Apps Script yang mendukung API `doPost` untuk aksi `getSyncStatus`, `getRecords`, `saveRecords`, dan `deleteRecord`.
+3. Di pengaturan situs Netlify, atur environment variable `APPS_SCRIPT_WEB_APP_URL` ke URL Web App produksi yang berakhiran `/exec`. Backend produksi sudah mendukung aksi `getSyncStatus`, `getRecords`, `saveRecords`, dan `deleteRecord`.
 4. Jalankan ulang deployment Netlify setelah mengatur atau mengubah environment variable.
-5. Uji dulu dengan spreadsheet dan deployment Apps Script khusus percobaan. Jangan arahkan preview ke spreadsheet operasional sebelum siap: semua pengunjung Netlify dapat membaca rekap dan menghapus baris melalui aplikasi, dan uji simpan mengubah data sungguhan.
+5. Karena situs ini menggunakan backend produksi, data yang disimpan akan masuk ke spreadsheet operasional. Siapa pun yang dapat membuka situs bisa membaca rekap dan menghapus baris melalui aplikasi. Pastikan nilai URL benar dan jangan mengirim data percobaan ke spreadsheet operasional.
 
-Penting: workflow Apps Script hanya berjalan pada branch `main`. Perubahan `Code.gs` di `netlify-preview` **tidak** otomatis memperbarui Apps Script produksi. Deployment Apps Script yang sekarang dipakai tidak otomatis kompatibel dengan Netlify hanya karena tampilan Netlify sudah terbit. Siapkan backend percobaan yang memiliki perubahan API tersebut sebelum mengisi URL di Netlify. Untuk build lokal statis (tanpa backend), jalankan:
+Penting: workflow Apps Script hanya berjalan pada branch `main`. Perubahan `Code.gs` di `netlify-preview` **tidak** otomatis memperbarui Apps Script produksi; perubahan backend berikutnya perlu dikirim melalui `main`. Untuk build lokal statis (tanpa backend), jalankan:
 
 ```powershell
 node scripts/build-netlify.js
@@ -290,5 +290,5 @@ Folder `dist` adalah hasil build dan tidak perlu di-commit. Jangan mengatur secr
 - Tema utama aplikasi berwarna hijau-keemasan dengan interaksi hover/fokus.
 - Logo resmi PLN belum ditambahkan; gunakan aset resmi yang disetujui saat tersedia.
 - Branch produksi adalah `main`.
-- Integrasi Netlify sedang disiapkan terpisah di branch `netlify-preview`; belum berarti situs Netlify atau backend percobaannya sudah dideploy.
-- Perubahan di `netlify-preview` tidak memperbarui deployment Apps Script produksi. Pastikan backend percobaan dan deployment Netlify sudah diuji sebelum menganggap integrasi berjalan.
+- Situs Netlify memakai branch `netlify-preview`; periksa status deploy di Netlify sebelum menganggap situs terbaru sudah aktif.
+- Backend produksi Apps Script mendukung proxy Netlify dan tetap memakai spreadsheet yang sama.
