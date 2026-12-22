@@ -1,2 +1,264 @@
-# HOTSPOT
-HOTSPOT INSPEKSI
+# Panduan ThermoTrack: dari awal sampai deploy otomatis
+
+Dokumen ini mencatat alur pembuatan dan cara kerja aplikasi ThermoTrack, serta langkah yang perlu diulang setiap kali ada perubahan.
+
+## 1. Hasil yang sudah dibuat
+
+ThermoTrack adalah aplikasi pencatatan hasil inspeksi hotspot menggunakan thermovision. Fitur utamanya:
+
+- Dashboard berisi ringkasan temuan dan peta geospasial.
+- Form input ULP, tanggal, nomor tiang, koordinat GPS, foto, dan suhu temuan.
+- Dropdown ULP: Kudus Kota, Bangsri, Jepara, Pati, Juwana, Rembang, Blora, dan Cepu.
+- Rekap data dan ekspor.
+- Tampilan responsif untuk komputer dan ponsel.
+- Warna aksen merah dan judul dashboard **Dashboard Kudus**.
+- Data disimpan ke Google Sheets; foto diunggah ke Google Drive.
+- Push ke branch `main` di GitHub menjalankan deploy otomatis ke Apps Script.
+
+## 2. File penting
+
+| File | Kegunaan |
+|---|---|
+| `index.html` | Tampilan aplikasi, gaya warna, peta, form input, dashboard, dan rekap. |
+| `Code.gs` | Backend Google Apps Script: menampilkan halaman, memeriksa koneksi, memvalidasi data, menyimpan baris ke Sheets, dan mengunggah foto ke Drive. |
+| `appsscript.json` | Konfigurasi runtime V8, zona waktu Asia/Jakarta, serta pengaturan akses Web App. |
+| `.github/workflows/deploy-apps-script.yml` | Otomatisasi GitHub Actions untuk mengirim kode dan memperbarui deployment Web App. |
+| `.claspignore` | Menentukan file kode yang dikirim ke Apps Script. |
+| `.gitignore` | Mencegah konfigurasi clasp dan kredensial lokal ikut masuk ke Git. |
+| `.clasp.json` | ID proyek Apps Script untuk clasp di komputer lokal. File ini sengaja tidak disimpan di Git. |
+| `README.md` | Panduan ini. |
+
+Folder kerja komputer:
+
+```text
+D:\latihan vscode\pengukuran hotspot
+```
+
+Repositori GitHub:
+
+```text
+BDX41POLINES-hub/HOTSPOT
+```
+
+Branch produksi yang dipakai workflow:
+
+```text
+main
+```
+
+## 3. Alur data aplikasi
+
+1. Petugas mengisi form di Web App.
+2. Browser meminta izin lokasi ketika tombol GPS digunakan. Agar koordinat terbaca, GPS/lokasi perangkat dan izin lokasi browser harus aktif.
+3. Halaman mengirim catatan ke fungsi Google Apps Script.
+4. Backend memvalidasi data, termasuk pilihan ULP, tanggal, nomor tiang, koordinat, dan suhu.
+5. Catatan ditambahkan ke tab `Data Hotspot` di spreadsheet. Backend membuat tab dan header bila belum tersedia.
+6. Foto disimpan di Google Drive dan tautannya dicatat pada spreadsheet.
+7. Dashboard, peta, serta rekap menampilkan catatan yang sudah tersimpan.
+
+ID spreadsheet dan konfigurasi proyek berada di kode/konfigurasi aplikasi. Jangan mengganti ID tersebut kecuali memang memindahkan aplikasi ke spreadsheet atau proyek Apps Script lain.
+
+## 4. Gambaran setup awal yang sudah dilakukan
+
+### A. Menyiapkan Google Sheets dan Apps Script
+
+1. Siapkan spreadsheet tujuan dan akun Google yang menjadi pemilik/deployer aplikasi.
+2. Buat atau gunakan proyek Apps Script untuk Web App.
+3. Aktifkan Apps Script API pada akun Google yang dipakai untuk deploy.
+4. `Code.gs` menghubungkan backend ke spreadsheet dan tab `Data Hotspot`.
+5. `appsscript.json` mengatur runtime V8 dan zona waktu `Asia/Jakarta`.
+6. Aplikasi menggunakan foto di Drive. Saat pertama kali diminta, berikan izin Google yang diperlukan kepada proyek Apps Script.
+
+### B. Menghubungkan komputer ke proyek Apps Script dengan clasp
+
+`clasp` adalah alat command line untuk mengirim kode dari komputer ke Apps Script.
+
+1. Pasang Node.js jika belum tersedia.
+2. Login clasp satu kali dari terminal:
+
+   ```powershell
+   clasp login
+   ```
+
+3. Selesaikan izin Google di browser.
+4. clasp menyimpan token autentikasi di file `.clasprc.json` pada folder profil pengguna Windows.
+5. File `.clasp.json` di folder proyek menghubungkan folder kerja ini ke Script ID yang benar.
+
+Jangan kirim isi `.clasprc.json` atau secret GitHub melalui chat, tangkapan layar, atau commit. File tersebut berisi kredensial akun.
+
+### C. Menyiapkan repositori dan deploy otomatis
+
+1. Kode aplikasi disimpan di repositori GitHub `BDX41POLINES-hub/HOTSPOT`.
+2. GitHub Actions memakai dua repository secrets:
+   - `CLASPRC_JSON`: isi file autentikasi clasp `.clasprc.json`.
+   - `CLASP_JSON`: isi konfigurasi proyek `.clasp.json`.
+3. Secret dibuat di GitHub: **Repository → Settings → Secrets and variables → Actions → New repository secret**.
+4. Workflow `.github/workflows/deploy-apps-script.yml` berjalan saat perubahan file aplikasi di-push ke branch `main`. Workflow juga bisa dijalankan manual melalui tab **Actions** dengan **Run workflow**.
+5. Workflow memasang clasp, menyiapkan autentikasi dari secrets, menjalankan `clasp push`, lalu memperbarui deployment Web App yang sudah dipakai.
+
+Jangan mengetik atau menempelkan nilai rahasia ke file README, kode, commit, atau percakapan. Jika secret perlu diperbarui, ganti nilainya langsung di halaman GitHub Secrets.
+
+## 5. Cara kerja deploy otomatis
+
+Urutannya:
+
+```text
+Edit dan simpan file
+        ↓
+git add
+        ↓
+git commit
+        ↓
+git push origin main
+        ↓
+GitHub Actions menjalankan clasp push
+        ↓
+GitHub Actions memperbarui deployment Apps Script
+        ↓
+Buka/refresh URL Web App untuk melihat hasil
+```
+
+**Commit saja belum mengirim perubahan ke GitHub.** Yang memicu workflow adalah push ke `main`.
+
+File yang saat ini memicu deploy otomatis:
+
+- `Code.gs`
+- `index.html`
+- `appsscript.json`
+- `.claspignore`
+- `.github/workflows/deploy-apps-script.yml`
+
+Perubahan README saja tidak menjalankan deploy, karena README bukan file aplikasi dan tidak termasuk daftar pemicu workflow.
+
+## 6. Rutinitas setiap kali ingin mengubah aplikasi
+
+### Langkah 1 — Buka folder proyek
+
+Buka folder berikut di VS Code:
+
+```text
+D:\latihan vscode\pengukuran hotspot
+```
+
+Sebelum mulai, cek agar tidak menimpa perubahan yang belum dikirim:
+
+```powershell
+git status
+git pull origin main
+```
+
+Jika `git status` menunjukkan perubahan lokal yang belum selesai, periksa dulu perubahan tersebut sebelum melakukan pull.
+
+### Langkah 2 — Edit dan simpan
+
+- Perubahan tampilan, label, warna, atau interaksi halaman biasanya di `index.html`.
+- Perubahan validasi, koneksi Sheets, penyimpanan data, atau foto biasanya di `Code.gs`.
+- Perubahan konfigurasi runtime/akses ada di `appsscript.json`.
+- Perubahan urutan deploy ada di workflow GitHub Actions.
+
+Jika menambah pilihan ULP, perbarui daftar di frontend **dan** daftar validasi backend di `Code.gs`. Jika hanya satu sisi diubah, backend dapat menolak pilihan yang belum dikenal.
+
+### Langkah 3 — Periksa hasil
+
+1. Simpan file.
+2. Boleh buka `index.html` lokal untuk memeriksa tampilan dasar.
+3. Halaman yang dibuka sebagai `file:///...` hanya pemeriksaan lokal. Pesan **“Belum terhubung ke Google Sheets”** pada mode ini adalah normal; mode file lokal bukan Web App Apps Script.
+4. Sinkronisasi Sheets, GPS, dan upload foto harus diuji dari URL Web App Apps Script, bukan dari `file:///...`.
+5. Untuk perubahan kode, pastikan tidak ada kesalahan sintaks sebelum commit.
+
+### Langkah 4 — Commit dan push
+
+Di terminal VS Code pada folder proyek, jalankan:
+
+```powershell
+git status
+git add index.html
+git commit -m "Jelaskan perubahan singkat"
+git push origin main
+```
+
+Sesuaikan file pada `git add` dengan yang diubah. Contoh jika mengubah backend dan halaman:
+
+```powershell
+git add Code.gs index.html
+```
+
+Contoh jika hanya mengubah panduan:
+
+```powershell
+git add README.md
+```
+
+Setelah push, pastikan perintah selesai tanpa error. Jika push ditolak karena branch di GitHub memiliki commit baru, ambil perubahan GitHub terlebih dahulu, selesaikan konflik jika ada, lalu commit dan push kembali.
+
+### Langkah 5 — Pantau deploy
+
+1. Buka repositori GitHub.
+2. Pilih tab **Actions**.
+3. Buka run terbaru bernama **Deploy Apps Script**.
+4. Tunggu sampai status selesai:
+   - **Success / hijau**: kode sudah dikirim dan deployment diperbarui.
+   - **Failure / merah**: buka job `deploy`, lalu baca langkah yang gagal dan log-nya.
+5. Setelah sukses, buka URL Web App Apps Script dan lakukan hard refresh dengan **Ctrl+F5**.
+6. Uji perubahan yang dibuat, bukan hanya tampilan awal. Contohnya, untuk perubahan form, lakukan satu input uji dan periksa spreadsheet.
+
+Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow memperbarui deployment yang sama. Membuat deployment baru tanpa sengaja dapat menghasilkan URL berbeda.
+
+## 7. Hal yang perlu dijaga
+
+- Web App saat ini dikonfigurasi agar dapat dibuka oleh siapa pun yang memiliki URL, dan berjalan sebagai akun yang melakukan deployment. Bagikan URL hanya kepada orang yang memang perlu menggunakannya.
+- Jangan mengunggah `.clasp.json`, `.clasprc.json`, token, password, atau isi GitHub secrets ke repositori.
+- Jangan menaruh data pelanggan/rahasia di log, screenshot, atau pesan commit.
+- Jangan mengganti `Script ID`, `deployment ID`, atau spreadsheet tujuan tanpa memahami dampaknya terhadap workflow dan URL aplikasi.
+- Simpan perubahan hanya pada file yang memang diperlukan. Jangan commit folder `.git`, `node_modules`, atau kredensial lokal.
+- Untuk perubahan struktur kolom spreadsheet, periksa seluruh bagian pembentukan header, validasi, dan pemetaan baris di `Code.gs`, bukan hanya label di form.
+
+## 8. Mengatasi masalah umum
+
+### Workflow tidak muncul setelah push
+
+- Pastikan commit sudah di-push ke branch `main`, bukan hanya disimpan atau di-commit lokal.
+- Pastikan ada perubahan pada salah satu file pemicu deploy yang tercantum di bagian 5.
+- Perubahan README saja memang tidak memicu deployment otomatis.
+- Jika perlu menjalankan ulang tanpa perubahan kode, buka **Actions → Deploy Apps Script → Run workflow**.
+
+### Workflow gagal dengan pesan kredensial tidak ditemukan
+
+- Periksa bahwa repository secrets bernama persis `CLASPRC_JSON` dan `CLASP_JSON`.
+- Periksa apakah nilainya masih tersedia dan merupakan isi JSON yang benar, bukan path file.
+- Jangan menampilkan nilai secret di log atau mengirimkannya ke orang lain. Perbarui langsung dari sumber lokal yang aman.
+
+### Workflow gagal karena manifest tidak ditemukan
+
+- Pastikan `appsscript.json` berada di root proyek.
+- Pastikan file tersebut sudah ditambahkan ke Git dan di-push ke branch `main`.
+
+### Perubahan belum terlihat di Web App
+
+- Pastikan workflow untuk commit terbaru berstatus **Success**.
+- Pastikan membuka URL Web App Apps Script, bukan halaman lokal `file:///...`.
+- Lakukan **Ctrl+F5** atau buka ulang halaman.
+- Pastikan file yang diedit termasuk file aplikasi dan perubahan sudah di-commit serta di-push.
+
+### GPS tidak mengisi koordinat
+
+- Aktifkan lokasi/GPS perangkat.
+- Izinkan akses lokasi untuk browser.
+- Coba dari URL Web App, karena akses lokasi tidak berjalan sama pada setiap konteks file lokal.
+- Pastikan perangkat mendapatkan sinyal lokasi dan jaringan.
+
+### Data atau foto tidak masuk
+
+- Pastikan aplikasi dibuka dari Web App yang sudah di-deploy dan internet tersedia.
+- Periksa pesan status di aplikasi dan jalankan **Actions** untuk memastikan deploy terakhir sukses.
+- Pastikan akun pemilik deployment masih memiliki akses ke spreadsheet dan Drive.
+- Periksa tab `Data Hotspot` serta Drive milik akun deployer.
+- Jangan mengirim data autentikasi atau secret ketika meminta bantuan.
+
+## 9. Status saat panduan ini dibuat
+
+- Judul yang ditampilkan pada tab dan heading aplikasi adalah **Dashboard Kudus**.
+- Aksen utama aplikasi berwarna merah.
+- Branch produksi adalah `main`.
+- Perubahan terbaru pada `Code.gs` dan panduan ini dikirim bersama commit; perubahan `Code.gs` menjalankan workflow deploy.
+- Pastikan run GitHub Actions untuk commit terbaru sudah berstatus **Success** sebelum menganggap perubahan online.

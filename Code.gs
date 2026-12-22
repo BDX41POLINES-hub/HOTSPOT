@@ -19,7 +19,7 @@ var ALLOWED_ULP = ["Kudus Kota", "Bangsri", "Jepara", "Pati", "Juwana", "Rembang
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile("index")
-    .setTitle("ThermoTrack — Pengukuran Hotspot")
+    .setTitle("Dashboard Kudus")
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
