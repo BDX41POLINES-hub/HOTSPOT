@@ -258,7 +258,8 @@ Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow mem
 ## 9. Status saat panduan ini dibuat
 
 - Judul yang ditampilkan pada tab dan heading aplikasi adalah **Dashboard Kudus**.
-- Aksen utama aplikasi berwarna merah.
+- Tema utama aplikasi berwarna hijau-keemasan dengan interaksi hover/fokus.
+- Logo resmi PLN belum ditambahkan; gunakan aset resmi yang disetujui saat tersedia.
 - Branch produksi adalah `main`.
 - Perubahan terbaru pada `Code.gs` dan panduan ini dikirim bersama commit; perubahan `Code.gs` menjalankan workflow deploy.
 - Pastikan run GitHub Actions untuk commit terbaru sudah berstatus **Success** sebelum menganggap perubahan online.

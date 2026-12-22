@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#b71c1c">
+  <meta name="theme-color" content="#0c5032">
   <title>Dashboard Kudus</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://tile.openstreetmap.org">
@@ -320,27 +320,38 @@
       --line: #e5dbc6;
       --muted: #6c7484;
       --text: #26334c;
-      --gold: #c62828;
-      --gold-bright: #e53935;
+      --gold: #c7a746;
+      --gold-bright: #ecd77d;
+      --brand-green: #176b45;
+      --brand-green-dark: #0c5032;
     }
     body { background-color: var(--bg); }
-    .brand-mark { color: #fff; }
-    .sidebar { border-right-color: #e8d8b5; background: #fff4d9; }
-    .nav-label { color: #788096; }
-    .nav-item { color: #59657b; }
-    .nav-item:hover { background: #ffebc5; color: #453b2c; }
-    .nav-item.active { background: linear-gradient(100deg, #ffebee, #ffcdd2); color: #b71c1c; }
-    .sidebar-bottom { border-color: #eadfc9; background: #fffaf0; }
-    .status-line { color: #35435c; }
-    .brand-sub, .sidebar-note { color: #737b8c; }
-    .avatar { border-color: #e9a38e; background: #ffe4d8; color: #8e4653; }
-    .mobile-menu-button { border-color: #e2a443; background: #fff5d5; color: #62480e; }
-    .welcome .button-primary { border-color: #fff9e8; background: #fff9e8; color: #62480e; }
-    .welcome .button-primary:hover { background: #fff; }
+    .brand-mark {
+      border: 1px solid #d6bd67;
+      background: linear-gradient(135deg, var(--brand-green-dark), var(--brand-green));
+      color: #f3dd89;
+      box-shadow: 0 5px 14px rgba(12,80,50,.2);
+    }
+    .sidebar { border-right-color: #cbdccc; background: #f1f7f0; }
+    .nav-label { color: #758779; }
+    .nav-item { color: #4c6557; }
+    .nav-item:hover { background: #e3efe5; color: #174e34; }
+    .nav-item.active {
+      background: linear-gradient(100deg, #dcecdf, #f8f1d8);
+      box-shadow: inset 3px 0 #c7a746;
+      color: #15583a;
+    }
+    .sidebar-bottom { border-color: #d3e1d4; background: linear-gradient(145deg, #fff, #edf5ed); }
+    .status-line { color: #284c39; }
+    .brand-sub, .sidebar-note { color: #728377; }
+    .avatar { border-color: #c7a746; background: #e7f1e7; color: #15583a; }
+    .mobile-menu-button { border-color: #c7a746; background: #fffdf5; color: #15583a; }
+    .welcome .button-primary { border-color: #f2df9b; background: #f2df9b; color: #16482f; }
+    .welcome .button-primary:hover { background: #fff2bd; }
     .button-secondary { border-color: #d7dceb; background: #fff; color: #33415c; }
-    .button-secondary:hover { background: #f1f3fc; }
+    .button-secondary:hover { border-color: #c7a746; background: #f8f4e3; color: #15583a; }
     .metric-card:nth-child(1) { border-color: #b7e5df; background: linear-gradient(135deg, #e1f7f3, #fff 76%); }
-    .metric-card:nth-child(2) { border-color: #d8c8f4; background: linear-gradient(135deg, #efe8ff, #fff 76%); }
+    .metric-card:nth-child(2) { border-color: #e8d99e; background: linear-gradient(135deg, #fbf5dd, #fff 76%); }
     .metric-card:nth-child(3) { border-color: #f1d4ae; background: linear-gradient(135deg, #fff0dc, #fff 76%); }
     .metric-card:nth-child(4) { border-color: #f2c2cd; background: linear-gradient(135deg, #ffe8ee, #fff 76%); }
     .metric-card::after { border-color: #ffffff99; }
@@ -349,7 +360,7 @@
     .metric-foot { color: #778196; }
     .metric-icon { background: #fff0c8; color: #986414; }
     .metric-card:nth-child(1) .metric-icon { background: #c8f0e9; color: #168a83; }
-    .metric-card:nth-child(2) .metric-icon { background: #e1d5ff; color: #7853c6; }
+    .metric-card:nth-child(2) .metric-icon { background: #f3e7b5; color: #82681d; }
     .metric-card:nth-child(3) .metric-icon { background: #ffe0bb; color: #b66a24; }
     .metric-card:nth-child(4) .metric-icon { background: #ffd5df; color: #c44e6a; }
     .metric-card, .panel { border-color: var(--line); }
@@ -394,33 +405,53 @@
     .toast { border-color: #a8ddd0; background: #e8f8f2; color: #245c50; }
     .toast.error { border-color: #efb8c1; background: #fff0f2; color: #8f3548; }
     .leaflet-control-attribution { background: #fffef0dd !important; color: #53617a !important; }
-    .leaflet-control-attribution a { color: #79550e !important; }
+    .leaflet-control-attribution a { color: #176b45 !important; }
     .topbar {
-      border-bottom-color: #b71c1c;
-      background: linear-gradient(105deg, #b71c1c 0%, #d32f2f 58%, #ef5350 100%);
+      border-bottom-color: #c7a746;
+      background: linear-gradient(105deg, #0c5032 0%, #176b45 70%, #b99a39 100%);
     }
-    .page-heading h1, .page-heading p, .today { color: #fff; }
-    .avatar { border-color: #ffcdd2; background: #fff; color: #b71c1c; }
-    .mobile-menu-button { border-color: #ef9a9a; background: #fff; color: #b71c1c; }
+    .page-heading h1, .page-heading p { color: #fff; }
+    .today { color: #16482f; }
+    .avatar { border-color: #ecd77d; background: #0c5032; color: #fff; }
+    .mobile-menu-button { border-color: #ecd77d; background: #fffdf5; color: #15583a; }
     .welcome {
-      border-color: #b71c1c;
-      background: linear-gradient(110deg, #b71c1c 0%, #d32f2f 62%, #ef5350 100%);
-      box-shadow: 0 8px 26px rgba(183,28,28,.16);
+      border-color: #c7a746;
+      background: linear-gradient(110deg, #0c5032 0%, #176b45 70%, #b99a39 100%);
+      box-shadow: 0 8px 26px rgba(12,80,50,.16);
     }
     .welcome h2, .welcome p { color: #fff; }
-    .welcome .button-primary { border-color: #fff; background: #fff; color: #b71c1c; }
-    .welcome .button-primary:hover { background: #ffebee; }
-    .button-primary { background: linear-gradient(110deg, #c62828, #ef5350); color: #fff; }
-    .button-primary:hover { background: #b71c1c; }
-    .panel::before { background: linear-gradient(90deg, #b71c1c, #ef5350 58%, #ffcdd2); }
-    .metric-icon { background: #ffebee; color: #b71c1c; }
-    .note-icon { background: linear-gradient(135deg, #ffcdd2, #ffebee); color: #b71c1c; }
+    .welcome .button-primary { border-color: #f2df9b; background: #f2df9b; color: #16482f; }
+    .welcome .button-primary:hover { background: #fff2bd; }
+    .button-primary { border-color: #c7a746; background: linear-gradient(110deg, #176b45, #0c5032); color: #fff; }
+    .button-primary:hover { background: #d9bd5c; color: #16482f; }
+    .button-secondary { border-color: #d7dceb; background: #fff; color: #33415c; }
+    .button-secondary:hover { border-color: #c7a746; background: #f8f4e3; color: #15583a; }
+    .panel::before { background: linear-gradient(90deg, #176b45, #c7a746 52%, #e8d98b); }
+    .metric-icon { background: #f6f0d9; color: #80621b; }
+    .note-icon { background: linear-gradient(135deg, #f5edcf, #e1efe3); color: #315d3d; }
     .field input:focus, .field select:focus, .filter-row input:focus, .filter-row select:focus {
-      border-color: #e53935;
-      box-shadow: 0 0 0 3px #e5393522;
+      border-color: #31815b;
+      box-shadow: 0 0 0 3px #31815b26;
     }
-    input[type="file"]::file-selector-button { background: #ffebee; color: #b71c1c; }
-    .photo-link { color: #b71c1c; }
+    input[type="file"]::file-selector-button { background: #e7f1e7; color: #15583a; }
+    .photo-link { color: #176b45; }
+    th { border-color: #dce5d8; background: #edf4e9; color: #48604d; }
+    .sidebar-close { border-color: #d3e1d4; background: #fff; color: #315d3d; }
+    .nav-item, .button-primary, .button-secondary, .metric-card, .panel, .welcome, .brand-mark {
+      transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+    }
+    .nav-item:hover { transform: translateX(3px); }
+    .button-primary:hover, .button-secondary:hover { transform: translateY(-2px); box-shadow: 0 7px 16px rgba(12,80,50,.16); }
+    .button-primary:active, .button-secondary:active { transform: translateY(0); }
+    .metric-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(30,67,43,.12); }
+    .brand-mark:hover { transform: rotate(-5deg) scale(1.05); }
+    .nav-item:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 3px solid #c7a746;
+      outline-offset: 3px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
