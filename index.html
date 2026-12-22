@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111725">
+  <meta name="theme-color" content="#b71c1c">
   <title>ThermoTrack — Pengukuran Hotspot</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://tile.openstreetmap.org">
@@ -320,13 +320,16 @@
       --line: #e5dbc6;
       --muted: #6c7484;
       --text: #26334c;
+      --gold: #c62828;
+      --gold-bright: #e53935;
     }
     body { background-color: var(--bg); }
+    .brand-mark { color: #fff; }
     .sidebar { border-right-color: #e8d8b5; background: #fff4d9; }
     .nav-label { color: #788096; }
     .nav-item { color: #59657b; }
     .nav-item:hover { background: #ffebc5; color: #453b2c; }
-    .nav-item.active { background: linear-gradient(100deg, #ffe9ad, #eee5ff); color: #62480e; }
+    .nav-item.active { background: linear-gradient(100deg, #ffebee, #ffcdd2); color: #b71c1c; }
     .sidebar-bottom { border-color: #eadfc9; background: #fffaf0; }
     .status-line { color: #35435c; }
     .brand-sub, .sidebar-note { color: #737b8c; }
@@ -392,6 +395,32 @@
     .toast.error { border-color: #efb8c1; background: #fff0f2; color: #8f3548; }
     .leaflet-control-attribution { background: #fffef0dd !important; color: #53617a !important; }
     .leaflet-control-attribution a { color: #79550e !important; }
+    .topbar {
+      border-bottom-color: #b71c1c;
+      background: linear-gradient(105deg, #b71c1c 0%, #d32f2f 58%, #ef5350 100%);
+    }
+    .page-heading h1, .page-heading p, .today { color: #fff; }
+    .avatar { border-color: #ffcdd2; background: #fff; color: #b71c1c; }
+    .mobile-menu-button { border-color: #ef9a9a; background: #fff; color: #b71c1c; }
+    .welcome {
+      border-color: #b71c1c;
+      background: linear-gradient(110deg, #b71c1c 0%, #d32f2f 62%, #ef5350 100%);
+      box-shadow: 0 8px 26px rgba(183,28,28,.16);
+    }
+    .welcome h2, .welcome p { color: #fff; }
+    .welcome .button-primary { border-color: #fff; background: #fff; color: #b71c1c; }
+    .welcome .button-primary:hover { background: #ffebee; }
+    .button-primary { background: linear-gradient(110deg, #c62828, #ef5350); color: #fff; }
+    .button-primary:hover { background: #b71c1c; }
+    .panel::before { background: linear-gradient(90deg, #b71c1c, #ef5350 58%, #ffcdd2); }
+    .metric-icon { background: #ffebee; color: #b71c1c; }
+    .note-icon { background: linear-gradient(135deg, #ffcdd2, #ffebee); color: #b71c1c; }
+    .field input:focus, .field select:focus, .filter-row input:focus, .filter-row select:focus {
+      border-color: #e53935;
+      box-shadow: 0 0 0 3px #e5393522;
+    }
+    input[type="file"]::file-selector-button { background: #ffebee; color: #b71c1c; }
+    .photo-link { color: #b71c1c; }
   </style>
 </head>
 <body>
