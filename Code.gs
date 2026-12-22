@@ -114,10 +114,15 @@ function doPost(event) {
   }
 
   try {
-    return jsonResponse(saveRecords(payload && payload.records));
+    var action = payload.action || "saveRecords";
+    if (action === "getSyncStatus") return jsonResponse(getSyncStatus());
+    if (action === "getRecords") return jsonResponse({ ok: true, records: getRecords() });
+    if (action === "saveRecords") return jsonResponse(saveRecords(payload.records));
+    if (action === "deleteRecord") return jsonResponse(deleteRecord(payload.id));
+    throw new Error("Permintaan backend tidak dikenal.");
   } catch (error) {
     console.error(error);
-    return jsonResponse({ ok: false, error: error.message || "Tidak dapat menulis ke spreadsheet." });
+    return jsonResponse({ ok: false, error: error.message || "Permintaan tidak dapat diproses." });
   }
 }
 
