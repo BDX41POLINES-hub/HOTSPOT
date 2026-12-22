@@ -2,6 +2,10 @@
 !appsscript.json
 !**/*.gs
 !**/*.html
+dist/**
+netlify/**
+scripts/**
+netlify.toml
 .git/**
 .github/**
 node_modules/**

@@ -21,11 +21,14 @@ ThermoTrack adalah aplikasi pencatatan hasil inspeksi hotspot menggunakan thermo
 | File | Kegunaan |
 |---|---|
 | `index.html` | Tampilan aplikasi, gaya warna, peta, form input, dashboard, dan rekap. |
-| `Code.gs` | Backend Google Apps Script: menampilkan halaman, memeriksa koneksi, memvalidasi data, menyimpan baris ke Sheets, dan mengunggah foto ke Drive. |
+| `Code.gs` | Backend Google Apps Script: menampilkan halaman, memeriksa koneksi, memvalidasi data, menyimpan/membaca/menghapus baris Sheets, dan mengunggah foto ke Drive. |
 | `appsscript.json` | Konfigurasi runtime V8, zona waktu Asia/Jakarta, serta pengaturan akses Web App. |
 | `.github/workflows/deploy-apps-script.yml` | Otomatisasi GitHub Actions untuk mengirim kode dan memperbarui deployment Web App. |
 | `.claspignore` | Menentukan file kode yang dikirim ke Apps Script. |
 | `.gitignore` | Mencegah konfigurasi clasp dan kredensial lokal ikut masuk ke Git. |
+| `netlify.toml` | Pengaturan build Netlify dan direktori fungsi server. |
+| `netlify/functions/hotspot-api.js` | Proxy server Netlify untuk meneruskan permintaan ke Apps Script. |
+| `scripts/build-netlify.js` | Menyalin halaman aplikasi ke folder publik `dist`. |
 | `.clasp.json` | ID proyek Apps Script untuk clasp di komputer lokal. File ini sengaja tidak disimpan di Git. |
 | `README.md` | Panduan ini. |
 
@@ -205,7 +208,25 @@ Setelah push, pastikan perintah selesai tanpa error. Jika push ditolak karena br
 
 Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow memperbarui deployment yang sama. Membuat deployment baru tanpa sengaja dapat menghasilkan URL berbeda.
 
-## 7. Hal yang perlu dijaga
+## 7. Menyiapkan preview Netlify
+
+Netlify hanya meng-host tampilan. Google Sheets dan Drive tetap diakses melalui Apps Script; fungsi Netlify menjadi perantara agar browser tidak perlu mengirim permintaan langsung lintas domain.
+
+1. Hubungkan repositori GitHub ke Netlify dan pilih branch `netlify-preview`, bukan `main`.
+2. Netlify membaca `netlify.toml`, membangun halaman ke `dist`, dan menerbitkan fungsi `hotspot-api`.
+3. Di pengaturan situs Netlify, tambahkan environment variable `APPS_SCRIPT_WEB_APP_URL` dengan URL deployment Apps Script yang mendukung API `doPost` untuk aksi `getSyncStatus`, `getRecords`, `saveRecords`, dan `deleteRecord`.
+4. Jalankan ulang deployment Netlify setelah mengatur atau mengubah environment variable.
+5. Uji dulu dengan spreadsheet dan deployment Apps Script khusus percobaan. Jangan arahkan preview ke spreadsheet operasional sebelum siap: semua pengunjung Netlify dapat membaca rekap dan menghapus baris melalui aplikasi, dan uji simpan mengubah data sungguhan.
+
+Penting: workflow Apps Script hanya berjalan pada branch `main`. Perubahan `Code.gs` di `netlify-preview` **tidak** otomatis memperbarui Apps Script produksi. Deployment Apps Script yang sekarang dipakai tidak otomatis kompatibel dengan Netlify hanya karena tampilan Netlify sudah terbit. Siapkan backend percobaan yang memiliki perubahan API tersebut sebelum mengisi URL di Netlify. Untuk build lokal statis (tanpa backend), jalankan:
+
+```powershell
+node scripts/build-netlify.js
+```
+
+Folder `dist` adalah hasil build dan tidak perlu di-commit. Jangan mengatur secret clasp di Netlify; hanya URL Web App yang diperlukan.
+
+## 8. Hal yang perlu dijaga
 
 - Web App saat ini dapat dibuka siapa pun yang memiliki URL dan berjalan sebagai akun deployer. Pemegang URL dapat membaca seluruh rekap serta menghapus baris spreadsheet melalui aplikasi. Bagikan URL hanya kepada orang yang berwenang.
 - Jangan mengunggah `.clasp.json`, `.clasprc.json`, token, password, atau isi GitHub secrets ke repositori.
@@ -214,7 +235,7 @@ Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow mem
 - Simpan perubahan hanya pada file yang memang diperlukan. Jangan commit folder `.git`, `node_modules`, atau kredensial lokal.
 - Untuk perubahan struktur kolom spreadsheet, periksa seluruh bagian pembentukan header, validasi, dan pemetaan baris di `Code.gs`, bukan hanya label di form.
 
-## 8. Mengatasi masalah umum
+## 9. Mengatasi masalah umum
 
 ### Workflow tidak muncul setelah push
 
@@ -263,11 +284,11 @@ Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow mem
 - Periksa tab `Data Hotspot` serta Drive milik akun deployer.
 - Jangan mengirim data autentikasi atau secret ketika meminta bantuan.
 
-## 9. Status saat panduan ini dibuat
+## 10. Status saat panduan ini dibuat
 
 - Judul yang ditampilkan pada tab dan heading aplikasi adalah **Dashboard Kudus**.
 - Tema utama aplikasi berwarna hijau-keemasan dengan interaksi hover/fokus.
 - Logo resmi PLN belum ditambahkan; gunakan aset resmi yang disetujui saat tersedia.
 - Branch produksi adalah `main`.
-- Perubahan terbaru pada `Code.gs` dan panduan ini dikirim bersama commit; perubahan `Code.gs` menjalankan workflow deploy.
-- Pastikan run GitHub Actions untuk commit terbaru sudah berstatus **Success** sebelum menganggap perubahan online.
+- Integrasi Netlify sedang disiapkan terpisah di branch `netlify-preview`; belum berarti situs Netlify atau backend percobaannya sudah dideploy.
+- Perubahan di `netlify-preview` tidak memperbarui deployment Apps Script produksi. Pastikan backend percobaan dan deployment Netlify sudah diuji sebelum menganggap integrasi berjalan.

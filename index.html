@@ -676,33 +676,71 @@
         };
       }
 
+      function isAppsScriptRuntime() {
+        return Boolean(window.google && window.google.script && window.google.script.run);
+      }
+
+      function isNetlifyRuntime() {
+        return !isAppsScriptRuntime() && window.location.protocol !== "file:" && Boolean(window.location.hostname);
+      }
+
+      function hasBackend() {
+        return isAppsScriptRuntime() || isNetlifyRuntime();
+      }
+
+      function callBackend(method, argument) {
+        if (isAppsScriptRuntime()) {
+          return new Promise(function (resolve, reject) {
+            var runner = window.google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject);
+            if (method === "getSyncStatus") runner.getSyncStatus();
+            else if (method === "getRecords") runner.getRecords();
+            else if (method === "saveRecords") runner.saveRecords(argument);
+            else if (method === "deleteRecord") runner.deleteRecord(argument);
+            else reject(new Error("Permintaan backend tidak dikenal."));
+          });
+        }
+        if (!isNetlifyRuntime()) {
+          return Promise.reject(new Error("Buka URL Web App atau situs Netlify untuk terhubung ke spreadsheet."));
+        }
+
+        var payload = { action: method };
+        if (method === "saveRecords") payload.records = argument;
+        if (method === "deleteRecord") payload.id = argument;
+        return window.fetch("/.netlify/functions/hotspot-api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).then(function (response) {
+          return response.json().then(function (result) {
+            if (!response.ok || !result || !result.ok) {
+              throw new Error(result && result.error ? result.error : "Backend Netlify tidak mengonfirmasi permintaan.");
+            }
+            return method === "getRecords" ? result.records : result;
+          });
+        });
+      }
+
       var syncInProgress = false;
       function sendBatchToSheets(batch) {
         var recordsToSend = batch.map(toSheetRecord);
-        if (window.google && window.google.script && window.google.script.run) {
-          return new Promise(function (resolve, reject) {
-            window.google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler(reject)
-              .saveRecords(recordsToSend);
-          }).then(function (result) {
-            if (!result || !result.ok) throw new Error("Server tidak mengonfirmasi penyimpanan.");
-            return { confirmed: true, result: result };
-          });
-        }
-        return Promise.reject(new Error("Halaman ini bukan versi Web App Apps Script. Data tetap tersimpan lokal; buka URL Web App untuk sinkronisasi."));
+        return callBackend("saveRecords", recordsToSend).then(function (result) {
+          if (!result || !result.ok) throw new Error("Server tidak mengonfirmasi penyimpanan.");
+          return { confirmed: true, result: result };
+        });
       }
 
       function checkSyncStatus() {
         var status = document.getElementById("sync-status");
         var note = document.getElementById("sync-note");
-        if (!(window.google && window.google.script && window.google.script.run)) {
+        if (!hasBackend()) {
           status.textContent = "Belum terhubung ke Google Sheets";
-          note.textContent = "Buka aplikasi dari URL Web App Apps Script untuk sinkronisasi.";
+          note.textContent = "Buka URL Web App atau situs Netlify untuk sinkronisasi.";
           return;
         }
-        window.google.script.run
-          .withSuccessHandler(function (result) {
+        callBackend("getSyncStatus")
+          .then(function (result) {
             if (!result || !result.ok) {
               status.textContent = "Koneksi spreadsheet belum terkonfirmasi";
               note.textContent = "Periksa konfigurasi spreadsheet pada Apps Script.";
@@ -711,28 +749,22 @@
             status.textContent = "Terhubung ke Google Sheets";
             note.textContent = "Rekap dimuat dari Sheets; data baru disinkronkan otomatis.";
           })
-          .withFailureHandler(function () {
-            status.textContent = "Apps Script perlu diperbarui";
-            note.textContent = "Ganti Code.gs terbaru lalu deploy sebagai New version.";
-          })
-          .getSyncStatus();
+          .catch(function () {
+            status.textContent = "Koneksi backend belum terkonfirmasi";
+            note.textContent = "Periksa URL Web App dan environment variable Netlify.";
+          });
       }
 
       var recordsLoadInProgress = false;
       function loadRecordsFromSheets() {
-        if (!(window.google && window.google.script && window.google.script.run)) return Promise.resolve(false);
+        if (!hasBackend()) return Promise.resolve(false);
         if (recordsLoadInProgress) return Promise.resolve(false);
         recordsLoadInProgress = true;
         var pendingIdsAtLoad = Object.create(null);
         records.forEach(function (item) {
           if (!item.synced) pendingIdsAtLoad[item.id] = true;
         });
-        return new Promise(function (resolve, reject) {
-          window.google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(reject)
-            .getRecords();
-        }).then(function (serverRecords) {
+        return callBackend("getRecords").then(function (serverRecords) {
           if (!Array.isArray(serverRecords)) throw new Error("Format data dari spreadsheet tidak sesuai.");
           var localById = Object.create(null);
           records.forEach(function (item) { localById[item.id] = item; });
@@ -774,8 +806,9 @@
         if (!pending.length) return Promise.resolve(true);
         syncInProgress = true;
         var batches = [];
-        for (var index = 0; index < pending.length; index += 10) {
-          batches.push(pending.slice(index, index + 10));
+        var batchSize = isAppsScriptRuntime() ? 10 : 1;
+        for (var index = 0; index < pending.length; index += batchSize) {
+          batches.push(pending.slice(index, index + batchSize));
         }
         var chain = Promise.resolve();
         batches.forEach(function (batch) {
@@ -1195,13 +1228,13 @@
             refresh();
             return;
           }
-          if (!(window.google && window.google.script && window.google.script.run)) {
-            showToast("Tidak dapat menghapus dari spreadsheet. Buka URL Web App dan coba lagi.", true);
+          if (!hasBackend()) {
+            showToast("Tidak dapat menghapus dari spreadsheet. Buka URL Web App atau situs Netlify.", true);
             return;
           }
           deleteButton.disabled = true;
-          window.google.script.run
-            .withSuccessHandler(function (result) {
+          callBackend("deleteRecord", id)
+            .then(function (result) {
               if (!result || !result.ok) {
                 deleteButton.disabled = false;
                 showToast("Server tidak mengonfirmasi penghapusan.", true);
@@ -1214,24 +1247,23 @@
                 : "Catatan sudah tidak ada di spreadsheet; salinan lokal dihapus.");
               refresh();
             })
-            .withFailureHandler(function (error) {
+            .catch(function (error) {
               deleteButton.disabled = false;
               showToast("Gagal menghapus dari spreadsheet: " + (error.message || "coba lagi nanti."), true);
-            })
-            .deleteRecord(id);
+            });
         }
       });
 
       document.getElementById("today-label").textContent = new Intl.DateTimeFormat("id-ID", {
         weekday: "long", day: "numeric", month: "long", year: "numeric"
       }).format(new Date());
-      var runningInAppsScript = Boolean(window.google && window.google.script && window.google.script.run);
-      document.getElementById("sync-status").textContent = runningInAppsScript
+      var runningWithBackend = hasBackend();
+      document.getElementById("sync-status").textContent = runningWithBackend
         ? "Terhubung ke Google Sheets"
         : "Belum terkonfirmasi ke Sheets";
-      document.getElementById("sync-note").textContent = runningInAppsScript
+      document.getElementById("sync-note").textContent = runningWithBackend
         ? "Rekap dimuat dari Sheets; data baru disinkronkan otomatis."
-        : "Buka aplikasi dari URL Web App Apps Script untuk konfirmasi sinkron.";
+        : "Buka URL Web App atau situs Netlify untuk konfirmasi sinkron.";
       document.getElementById("date").value = todayISO();
       loadRecords();
       initMap();
