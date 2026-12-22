@@ -1,0 +1,7 @@
+**/**
+!appsscript.json
+!**/*.gs
+!**/*.html
+.git/**
+.github/**
+node_modules/**

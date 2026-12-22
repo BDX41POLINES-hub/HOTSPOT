@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111725">
+  <title>ThermoTrack — Pengukuran Hotspot</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111725;
+      --panel: #1a2232;
+      --panel-raised: #253148;
+      --line: #303d55;
+      --muted: #a2aec3;
+      --text: #f4f6fb;
+      --gold: #ffc34f;
+      --gold-bright: #ffe08a;
+      --green: #61d9aa;
+      --red: #ff7388;
+      --orange: #ffad52;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(ellipse at 84% 0%, rgba(117, 86, 190, .13), transparent 38%),
+        radial-gradient(ellipse at 18% 72%, rgba(36, 166, 168, .08), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      display: flex;
+      width: 248px;
+      flex-direction: column;
+      padding: 27px 17px 18px;
+      border-right: 1px solid var(--line);
+      background: #151d2b;
+      transform: none;
+      transition: transform .22s ease, box-shadow .22s ease;
+    }
+    .sidebar-scrim { display: none; }
+    .sidebar-close { display: none; }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 9px 34px; }
+    .brand-mark {
+      display: grid;
+      width: 39px;
+      height: 39px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--gold);
+      color: #17170f;
+      font-size: 19px;
+      font-weight: 900;
+    }
+    .brand-name { font-size: 15px; font-weight: 780; letter-spacing: -.3px; }
+    .brand-sub { color: var(--muted); font-size: 10px; letter-spacing: 1.25px; text-transform: uppercase; }
+    .nav-label { padding: 0 12px 9px; color: #737d72; font-size: 10px; font-weight: 750; letter-spacing: 1.35px; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 6px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #adb5aa;
+      text-align: left;
+      transition: background .2s, color .2s;
+    }
+    .nav-item:hover { background: #222c40; color: var(--text); }
+    .nav-item.active { background: linear-gradient(100deg, rgba(255,195,79,.2), rgba(169,115,255,.13)); color: var(--gold-bright); font-weight: 700; }
+    .nav-icon { width: 19px; text-align: center; font-size: 16px; }
+    .sidebar-bottom { margin-top: auto; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg, #1d293b, #1a2232); }
+    .status-line { display: flex; align-items: center; gap: 8px; color: #c9d1c5; font-size: 12px; font-weight: 650; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px #94c78d66; }
+    .sidebar-note { margin-top: 8px; color: var(--muted); font-size: 11px; }
+    .main { width: calc(100% - 248px); margin-left: 248px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      min-height: 76px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 34px;
+      border-bottom: 1px solid #ed9b58;
+      background: linear-gradient(105deg, #ffd45f 0%, #ffb347 58%, #f88665 100%);
+      backdrop-filter: blur(16px);
+    }
+    .page-heading h1 { margin: 0; color: #241b18; font-size: 19px; font-weight: 750; letter-spacing: -.45px; }
+    .page-heading p { margin: 2px 0 0; color: #5e4023; font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .today { color: #3c351e; font-size: 12px; }
+    .avatar { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid #a34a62; border-radius: 50%; background: #583148; color: #ffd9a1; font-size: 12px; font-weight: 800; }
+    .mobile-menu-button { display: none; width: 38px; height: 38px; place-items: center; border: 1px solid #d98448; border-radius: 9px; background: #fff0bf; color: #352017; font-size: 19px; }
+    .content { max-width: 1500px; margin: 0 auto; padding: 27px 34px 40px; }
+    .view { display: none; }
+    .view.active { display: block; animation: appear .2s ease-out; }
+    @keyframes appear { from { opacity: .45; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .welcome { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; padding: 17px 19px; border: 1px solid #ffd45f; border-radius: 14px; background: linear-gradient(110deg, #ffd45f 0%, #ffb347 62%, #f88665 100%); box-shadow: 0 8px 26px rgba(248,134,101,.12); }
+    .welcome h2 { margin: 0; color: #241b18; font-size: 23px; letter-spacing: -.65px; }
+    .welcome p { margin: 4px 0 0; color: #5e4023; font-size: 13px; }
+    .welcome .button-primary { background: #253148; color: #ffe08a; }
+    .welcome .button-primary:hover { background: #34415d; }
+    .button-primary, .button-secondary {
+      display: inline-flex;
+      min-height: 39px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-weight: 730;
+      transition: transform .15s, background .15s;
+    }
+    .button-primary { background: linear-gradient(110deg, #ffd45f, #ffae52); color: #2b2014; }
+    .button-primary:hover { transform: translateY(-1px); background: var(--gold-bright); }
+    .button-secondary { border-color: var(--line); background: var(--panel); color: var(--text); }
+    .button-secondary:hover { background: var(--panel-raised); }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 17px; }
+    .metric-card, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+    .panel { position: relative; }
+    .metric-card { position: relative; overflow: hidden; min-height: 118px; padding: 17px 18px; }
+    .metric-card:nth-child(1) { border-color: #32657a; background: linear-gradient(135deg, #1b3544, #1a2232 72%); }
+    .metric-card:nth-child(2) { border-color: #55477e; background: linear-gradient(135deg, #30294b, #1a2232 72%); }
+    .metric-card:nth-child(3) { border-color: #80603d; background: linear-gradient(135deg, #3c3028, #1a2232 72%); }
+    .metric-card:nth-child(4) { border-color: #79485c; background: linear-gradient(135deg, #3d2937, #1a2232 72%); }
+    .panel::before { position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, #ffd45f, #ff9f63 42%, #c280ff 72%, #55d9c2); content: ""; }
+    .metric-card::after { position: absolute; top: -34px; right: -22px; width: 100px; height: 100px; border: 1px solid #ffffff08; border-radius: 50%; content: ""; }
+    .metric-label { color: #a7afa4; font-size: 12px; font-weight: 580; }
+    .metric-value { margin-top: 7px; font-size: 29px; font-weight: 780; letter-spacing: -1px; }
+    .metric-foot { margin-top: 2px; color: #7f897d; font-size: 11px; }
+    .metric-icon { position: absolute; top: 16px; right: 16px; display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: #ffc34f20; color: var(--gold-bright); font-size: 16px; }
+    .metric-card:nth-child(1) .metric-icon { background: #48c9ee24; color: #63d8f6; }
+    .metric-card:nth-child(2) .metric-icon { background: #b38bff25; color: #c3a5ff; }
+    .metric-card:nth-child(3) .metric-icon { background: #ffad5225; color: #ffc37a; }
+    .metric-card:nth-child(4) .metric-icon { background: #ff738825; color: #ff91a2; }
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 15px; }
+    .panel { overflow: hidden; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 19px 13px; }
+    .panel-title { margin: 0; font-size: 14px; font-weight: 740; }
+    .panel-caption { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .map-wrap { position: relative; height: 365px; background: #202b3d; }
+    #map { width: 100%; height: 100%; }
+    .map-empty {
+      position: absolute;
+      inset: 0;
+      z-index: 401;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(17,23,37,.23);
+      pointer-events: none;
+    }
+    .map-empty-card { max-width: 290px; padding: 19px 22px; border: 1px solid #46536b; border-radius: 14px; background: rgba(26,34,50,.96); text-align: center; box-shadow: 0 10px 35px #0005; }
+    .map-empty-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .map-empty-card span { color: #aab4a8; font-size: 11px; }
+    .map-key { display: flex; flex-wrap: wrap; gap: 15px; padding: 12px 18px; border-top: 1px solid var(--line); color: #aeb6aa; font-size: 11px; }
+    .key-item { display: flex; align-items: center; gap: 7px; }
+    .key-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+    .key-dot.warn { background: var(--orange); }
+    .key-dot.danger { background: var(--red); }
+    .right-stack { display: grid; grid-template-rows: auto 1fr; gap: 15px; }
+    .severity-list { display: grid; gap: 15px; padding: 5px 19px 19px; }
+    .severity-row { display: grid; grid-template-columns: 90px 1fr 30px; align-items: center; gap: 9px; color: #c2c9be; font-size: 11px; }
+    .bar-track { height: 7px; overflow: hidden; border-radius: 20px; background: #354158; }
+    .bar-fill { height: 100%; border-radius: inherit; background: var(--green); transition: width .3s; }
+    .bar-fill.warn { background: var(--orange); }
+    .bar-fill.danger { background: var(--red); }
+    .severity-count { color: var(--muted); text-align: right; }
+    .recent-list { padding: 0 19px 10px; }
+    .recent-empty { padding: 16px 0 20px; color: var(--muted); font-size: 12px; }
+    .recent-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid #2b332d; }
+    .recent-item:first-child { border-top: 0; }
+    .recent-main { min-width: 0; }
+    .recent-main strong { display: block; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-main span { color: var(--muted); font-size: 10px; }
+    .temp-pill { flex: 0 0 auto; padding: 4px 8px; border-radius: 20px; background: #61d9aa22; color: var(--green); font-size: 11px; font-weight: 750; }
+    .temp-pill.warn { background: #ffad5225; color: #ffc078; }
+    .temp-pill.danger { background: #ff738825; color: #ff9aaa; }
+    .form-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .8fr); gap: 16px; align-items: start; }
+    .form-panel { padding: 21px; }
+    .form-panel h3 { margin: 0; font-size: 15px; }
+    .form-panel > p { margin: 4px 0 19px; color: var(--muted); font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 15px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #c9d0c5; font-size: 11px; font-weight: 680; }
+    .field input, .field select {
+      width: 100%;
+      min-height: 41px;
+      padding: 9px 11px;
+      border: 1px solid #394239;
+      border-radius: 9px;
+      outline: none;
+      background: #141c2a;
+      color: var(--text);
+    }
+    .field input:focus, .field select:focus { border-color: #a982ff; box-shadow: 0 0 0 3px #a982ff22; }
+    .field input::placeholder { color: #697367; }
+    input[type="file"] { padding: 7px; color: #aab3a7; font-size: 11px; }
+    input[type="file"]::file-selector-button { margin-right: 9px; padding: 5px 9px; border: 0; border-radius: 6px; background: #354158; color: #f0f3fb; cursor: pointer; }
+    .field-help { color: #879184; font-size: 10px; }
+    .location-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; }
+    .coordinate-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .location-control { display: grid; gap: 6px; }
+    .location-control .button-primary { min-height: 41px; white-space: nowrap; }
+    .location-status { grid-column: 1 / -1; color: #aab4a8; font-size: 10px; }
+    .location-status.error { color: var(--red); }
+    .photo-preview { display: none; width: 100%; max-height: 205px; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; object-fit: cover; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .note-card { padding: 19px; }
+    .note-icon { display: grid; width: 38px; height: 38px; place-items: center; margin-bottom: 12px; border-radius: 11px; background: linear-gradient(135deg, #ffc34f32, #ba8bff32); color: #ffd780; font-size: 18px; }
+    .note-card h3 { margin: 0 0 5px; font-size: 14px; }
+    .note-card p { margin: 0; color: #a5aea2; font-size: 11px; line-height: 1.7; }
+    .note-card ul { display: grid; gap: 8px; margin: 14px 0 0; padding: 0 0 0 17px; color: #a5aea2; font-size: 11px; }
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .filter-row input, .filter-row select { min-height: 36px; padding: 7px 10px; border: 1px solid #394239; border-radius: 8px; outline: none; background: #151b17; color: var(--text); font-size: 11px; }
+    .filter-row input:focus, .filter-row select:focus { border-color: #b38b31; }
+    .table-panel { margin-top: 15px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 11px 15px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #202a3d; color: #b3bfd4; font-size: 10px; font-weight: 750; letter-spacing: .45px; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 12px 15px; border-bottom: 1px solid #303d55; color: #e1e7f2; font-size: 11px; white-space: nowrap; }
+    tbody tr:hover { background: #ffffff04; }
+    .pole-cell strong { display: block; font-size: 11px; }
+    .pole-cell span { color: var(--muted); font-size: 10px; }
+    .coord { color: #aeb8ac; font-variant-numeric: tabular-nums; }
+    .photo-link { padding: 0; border: 0; background: none; color: var(--gold-bright); font-size: 11px; text-decoration: underline; }
+    .delete-button { padding: 5px 8px; border: 1px solid #5a3431; border-radius: 7px; background: transparent; color: #ff8e86; font-size: 10px; }
+    .delete-button:hover { background: #ff777014; }
+    .empty-row td { padding: 42px 15px; color: var(--muted); text-align: center; }
+    .table-footer { display: flex; justify-content: space-between; padding: 12px 15px; color: var(--muted); font-size: 10px; }
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 1000; max-width: min(390px, calc(100vw - 32px)); padding: 12px 16px; transform: translateY(20px); border: 1px solid #397f78; border-radius: 10px; background: #1b343b; color: #d9fff3; opacity: 0; pointer-events: none; transition: .22s; box-shadow: 0 8px 26px #0005; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.error { border-color: #8d445e; background: #392330; color: #ffd9e2; }
+    .leaflet-container { background: #202b3d; font: inherit; }
+    .leaflet-control-attribution { background: #171d29dd !important; color: #c3cee0 !important; }
+    .leaflet-control-attribution a { color: #ffd166 !important; }
+    .hotspot-marker { display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 3px 9px #0008; }
+    .hotspot-marker span { transform: rotate(45deg); color: #17170f; font-size: 10px; font-weight: 850; }
+    @media (max-width: 1050px) {
+      .sidebar { width: 215px; }
+      .main { width: calc(100% - 215px); margin-left: 215px; }
+      .content { padding-right: 22px; padding-left: 22px; }
+      .topbar { padding-right: 22px; padding-left: 22px; }
+      .main-grid { grid-template-columns: minmax(0, 1.35fr) minmax(230px, .8fr); }
+      .metrics { gap: 10px; }
+      .metric-card { padding: 15px; }
+    }
+    @media (max-width: 760px) {
+      .sidebar { inset: 0 auto 0 0; width: min(280px, 86vw); height: 100vh; height: 100dvh; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 24px 17px 18px; transform: translateX(-105%); overflow-y: auto; }
+      .sidebar.open { transform: translateX(0); box-shadow: 12px 0 35px #0007; }
+      .sidebar-scrim.show { position: fixed; inset: 0; z-index: 15; display: block; border: 0; background: #0009; }
+      .brand { display: flex; padding-bottom: 34px; }
+      .sidebar-close { display: grid; width: 34px; height: 34px; place-items: center; margin-left: auto; border: 1px solid var(--line); border-radius: 9px; background: #202820; color: var(--text); font-size: 20px; }
+      .nav-label, .sidebar-bottom { display: block; }
+      .nav-list { display: grid; width: 100%; max-width: none; grid-template-columns: 1fr; gap: 6px; }
+      .nav-item { justify-content: flex-start; gap: 12px; padding: 11px 12px; font-size: 14px; }
+      .nav-icon { font-size: 16px; }
+      .mobile-menu-button { display: grid; flex: 0 0 auto; }
+      .topbar { justify-content: flex-start; gap: 11px; }
+      .page-heading { min-width: 0; }
+      .page-heading h1 { font-size: 17px; }
+      .page-heading p { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .top-actions { margin-left: auto; }
+      .main { width: 100%; margin-left: 0; padding-bottom: 0; }
+      .topbar { position: static; min-height: 67px; padding: 12px 17px; }
+      .content { padding: 21px 16px 28px; }
+      .today { display: none; }
+      .welcome { align-items: flex-start; }
+      .welcome h2 { font-size: 20px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .metric-card { min-height: 105px; }
+      .metric-value { font-size: 25px; }
+      .main-grid, .form-layout { grid-template-columns: 1fr; }
+      .right-stack { grid-template-rows: auto auto; }
+      .map-wrap { height: 320px; }
+      .panel-head { padding-right: 15px; padding-left: 15px; }
+      .form-panel { padding: 17px; }
+      .filter-row { width: 100%; }
+      .filter-row input, .filter-row select { flex: 1 1 120px; }
+      #export-button { flex: 0 0 auto; }
+      .table-footer { gap: 12px; }
+    }
+    @media (max-width: 430px) {
+      .welcome { flex-direction: column; }
+      .welcome .button-primary { width: 100%; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .location-entry { grid-template-columns: 1fr; }
+      .location-control .button-primary { width: 100%; }
+      .map-wrap { height: 285px; }
+      .severity-row { grid-template-columns: 78px 1fr 25px; }
+    }
+
+    :root {
+      color-scheme: light;
+      --bg: #fbf7ee;
+      --panel: #fffdf8;
+      --panel-raised: #f3ead8;
+      --line: #e5dbc6;
+      --muted: #6c7484;
+      --text: #26334c;
+    }
+    body { background-color: var(--bg); }
+    .sidebar { border-right-color: #e8d8b5; background: #fff4d9; }
+    .nav-label { color: #788096; }
+    .nav-item { color: #59657b; }
+    .nav-item:hover { background: #ffebc5; color: #453b2c; }
+    .nav-item.active { background: linear-gradient(100deg, #ffe9ad, #eee5ff); color: #62480e; }
+    .sidebar-bottom { border-color: #eadfc9; background: #fffaf0; }
+    .status-line { color: #35435c; }
+    .brand-sub, .sidebar-note { color: #737b8c; }
+    .avatar { border-color: #e9a38e; background: #ffe4d8; color: #8e4653; }
+    .mobile-menu-button { border-color: #e2a443; background: #fff5d5; color: #62480e; }
+    .welcome .button-primary { border-color: #fff9e8; background: #fff9e8; color: #62480e; }
+    .welcome .button-primary:hover { background: #fff; }
+    .button-secondary { border-color: #d7dceb; background: #fff; color: #33415c; }
+    .button-secondary:hover { background: #f1f3fc; }
+    .metric-card:nth-child(1) { border-color: #b7e5df; background: linear-gradient(135deg, #e1f7f3, #fff 76%); }
+    .metric-card:nth-child(2) { border-color: #d8c8f4; background: linear-gradient(135deg, #efe8ff, #fff 76%); }
+    .metric-card:nth-child(3) { border-color: #f1d4ae; background: linear-gradient(135deg, #fff0dc, #fff 76%); }
+    .metric-card:nth-child(4) { border-color: #f2c2cd; background: linear-gradient(135deg, #ffe8ee, #fff 76%); }
+    .metric-card::after { border-color: #ffffff99; }
+    .metric-label { color: #59657b; }
+    .metric-value { color: #26334c; }
+    .metric-foot { color: #778196; }
+    .metric-icon { background: #fff0c8; color: #986414; }
+    .metric-card:nth-child(1) .metric-icon { background: #c8f0e9; color: #168a83; }
+    .metric-card:nth-child(2) .metric-icon { background: #e1d5ff; color: #7853c6; }
+    .metric-card:nth-child(3) .metric-icon { background: #ffe0bb; color: #b66a24; }
+    .metric-card:nth-child(4) .metric-icon { background: #ffd5df; color: #c44e6a; }
+    .metric-card, .panel { border-color: var(--line); }
+    .panel { background: var(--panel); }
+    .map-wrap, .leaflet-container { background: #e8f2f5; }
+    .map-empty { background: rgba(255,255,255,.22); }
+    .map-empty-card { border-color: #d9e0eb; background: rgba(255,253,248,.96); }
+    .map-empty-card span, .map-key, .severity-row, .recent-main span, .table-footer { color: #657187; }
+    .map-key { border-top-color: var(--line); }
+    .bar-track { background: #e6e8ed; }
+    .recent-item { border-top-color: #e8eaf0; }
+    .temp-pill { background: #d9f3e9; color: #247b61; }
+    .temp-pill.warn { background: #ffedce; color: #a45b14; }
+    .temp-pill.danger { background: #ffe0e5; color: #b43e55; }
+    .field label { color: #3e4b63; }
+    .field input, .field select, .filter-row input, .filter-row select {
+      border-color: #d9deea;
+      background: #fff;
+      color: #26334c;
+    }
+    .field input:focus, .field select:focus, .filter-row input:focus, .filter-row select:focus {
+      border-color: #a17be8;
+      box-shadow: 0 0 0 3px #a17be822;
+    }
+    .field input::placeholder { color: #8d96a7; }
+    input[type="file"] { color: #667187; }
+    input[type="file"]::file-selector-button { background: #f0e9ff; color: #57437f; }
+    .field-help, .location-status { color: #6f7a90; }
+    .location-status.error { color: #b43e55; }
+    .note-card p, .note-card ul { color: #626e83; }
+    .note-icon { background: linear-gradient(135deg, #fff0c8, #eee5ff); color: #876117; }
+    th { border-color: #e5dbc6; background: #f4eddd; color: #68748a; }
+    td { border-bottom-color: #ece7de; color: #34415a; }
+    .coord { color: #53617a; }
+    .photo-link { color: #7653c0; }
+    .delete-button { border-color: #e9b9c3; color: #b43e55; }
+    .delete-button:hover { background: #fff0f2; }
+    .empty-row td { color: #707b90; }
+    .table-footer { color: #707b90; }
+    .sidebar-scrim.show { background: rgba(49,62,86,.28); }
+    .sidebar-close { border-color: #eadfc9; background: #fffaf0; color: #35435c; }
+    .toast { border-color: #a8ddd0; background: #e8f8f2; color: #245c50; }
+    .toast.error { border-color: #efb8c1; background: #fff0f2; color: #8f3548; }
+    .leaflet-control-attribution { background: #fffef0dd !important; color: #53617a !important; }
+    .leaflet-control-attribution a { color: #79550e !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <button class="sidebar-scrim" id="sidebar-scrim" type="button" aria-label="Tutup menu"></button>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">T</div>
+        <div><div class="brand-name">ThermoTrack</div><div class="brand-sub">Inspeksi jaringan</div></div>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Tutup menu">×</button>
+      </div>
+      <div class="nav-label">Menu utama</div>
+      <nav class="nav-list" aria-label="Navigasi utama">
+        <button class="nav-item active" data-view="dashboard"><span class="nav-icon">◫</span>Dashboard</button>
+        <button class="nav-item" data-view="input"><span class="nav-icon">＋</span>Input Data</button>
+        <button class="nav-item" data-view="recap"><span class="nav-icon">▤</span>Rekap Data</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="status-line"><span class="status-dot"></span><span id="sync-status">Memeriksa koneksi spreadsheet...</span></div>
+        <div class="sidebar-note" id="sync-note">Menunggu konfirmasi dari Apps Script.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <div class="page-heading"><h1 id="page-title">Dashboard</h1><p id="page-subtitle">Pantau hasil inspeksi thermovision</p></div>
+        <div class="top-actions"><span class="today" id="today-label"></span><div class="avatar" aria-label="Pengguna">OP</div></div>
+      </header>
+
+      <div class="content">
+        <section class="view active" id="dashboard-view">
+          <div class="welcome">
+            <div><h2>Ringkasan inspeksi</h2><p>Ikhtisar titik temuan panas pada jaringan jumperan.</p></div>
+            <button class="button-primary" data-go="input">＋ &nbsp;Input temuan</button>
+          </div>
+          <div class="metrics">
+            <article class="metric-card"><div class="metric-label">Total temuan</div><div class="metric-value" id="metric-total">0</div><div class="metric-foot">Seluruh data inspeksi</div><div class="metric-icon">⌖</div></article>
+            <article class="metric-card"><div class="metric-label">Temuan hari ini</div><div class="metric-value" id="metric-today">0</div><div class="metric-foot">Dicatat pada hari ini</div><div class="metric-icon">◷</div></article>
+            <article class="metric-card"><div class="metric-label">Suhu tertinggi</div><div class="metric-value" id="metric-max">—</div><div class="metric-foot">Suhu temuan tertinggi</div><div class="metric-icon">♨</div></article>
+            <article class="metric-card"><div class="metric-label">Perlu perhatian</div><div class="metric-value" id="metric-alert">0</div><div class="metric-foot">Suhu ≥ 70 °C*</div><div class="metric-icon">⚑</div></article>
+          </div>
+          <div class="main-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Peta geospasial temuan</h3><p class="panel-caption">Titik inspeksi berdasarkan koordinat yang diinput</p></div><button class="button-secondary" id="fit-map" type="button">◎ &nbsp;Fokus titik</button></div>
+              <div class="map-wrap"><div id="map" aria-label="Peta lokasi temuan hotspot"></div><div class="map-empty" id="map-empty"><div class="map-empty-card"><strong>Belum ada titik temuan</strong><span>Tambahkan temuan dengan koordinat untuk melihat lokasinya di peta.</span></div></div></div>
+              <div class="map-key"><span class="key-item"><i class="key-dot"></i>Normal &lt; 50 °C</span><span class="key-item"><i class="key-dot warn"></i>Waspada 50–69 °C</span><span class="key-item"><i class="key-dot danger"></i>Perhatian ≥ 70 °C</span></div>
+            </section>
+            <div class="right-stack">
+              <section class="panel">
+                <div class="panel-head"><div><h3 class="panel-title">Sebaran suhu temuan</h3><p class="panel-caption">Pengelompokan indikatif berdasarkan suhu</p></div></div>
+                <div class="severity-list">
+                  <div class="severity-row"><span>Normal &lt; 50°</span><div class="bar-track"><div class="bar-fill" id="bar-normal" style="width:0%"></div></div><span class="severity-count" id="count-normal">0</span></div>
+                  <div class="severity-row"><span>Waspada 50–69°</span><div class="bar-track"><div class="bar-fill warn" id="bar-warn" style="width:0%"></div></div><span class="severity-count" id="count-warn">0</span></div>
+                  <div class="severity-row"><span>Perhatian ≥ 70°</span><div class="bar-track"><div class="bar-fill danger" id="bar-danger" style="width:0%"></div></div><span class="severity-count" id="count-danger">0</span></div>
+                </div>
+              </section>
+              <section class="panel">
+                <div class="panel-head"><div><h3 class="panel-title">Temuan terbaru</h3><p class="panel-caption">Lima catatan terakhir</p></div><button class="button-secondary" data-go="recap">Lihat rekap →</button></div>
+                <div class="recent-list" id="recent-list"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="input-view">
+          <div class="welcome"><div><h2>Input data temuan</h2><p>Catat hasil pengukuran thermovision pada titik inspeksi.</p></div></div>
+          <div class="form-layout">
+            <form class="panel form-panel" id="finding-form">
+              <h3>Detail pengukuran</h3><p>Data akan tersimpan di browser lalu disinkronkan ke spreadsheet. Foto disimpan di Google Drive dan tautannya dicatat di spreadsheet.</p>
+              <div class="form-grid">
+                <div class="field"><label for="ulp">ULP <span aria-hidden="true">*</span></label><select id="ulp" name="ulp" required><option value="" selected disabled>Pilih ULP</option><option value="Kudus Kota">Kudus Kota</option><option value="Bangsri">Bangsri</option><option value="Jepara">Jepara</option><option value="Pati">Pati</option><option value="Juwana">Juwana</option><option value="Rembang">Rembang</option><option value="Blora">Blora</option><option value="Cepu">Cepu</option></select></div>
+                <div class="field"><label for="date">Tanggal inspeksi <span aria-hidden="true">*</span></label><input id="date" name="date" type="date" required></div>
+                <div class="field"><label for="pole">Nomor tiang <span aria-hidden="true">*</span></label><input id="pole" name="pole" required maxlength="60" placeholder="Contoh: T-024"></div>
+                <div class="field"><label for="temperature">Suhu temuan (°C) <span aria-hidden="true">*</span></label><input id="temperature" name="temperature" type="number" required min="-50" max="1000" step="0.1" placeholder="Contoh: 68.5"></div>
+                <div class="field full location-entry">
+                  <div class="coordinate-fields">
+                    <div class="field"><label for="latitude">Latitude <span aria-hidden="true">*</span></label><input id="latitude" name="latitude" type="number" required min="-90" max="90" step="any" placeholder="-6.200000"></div>
+                    <div class="field"><label for="longitude">Longitude <span aria-hidden="true">*</span></label><input id="longitude" name="longitude" type="number" required min="-180" max="180" step="any" placeholder="106.816666"></div>
+                  </div>
+                  <div class="location-control"><span class="field-help">Isi otomatis</span><button class="button-primary" id="gps-button" type="button">◎ Gunakan GPS</button></div>
+                  <span class="location-status" id="location-status" role="status" aria-live="polite">Aktifkan GPS perangkat dan izinkan akses lokasi di browser, lalu tekan sekali.</span>
+                </div>
+                <div class="field full"><label for="photo">Foto temuan thermovision</label><input id="photo" name="photo" type="file" accept="image/*"><span class="field-help">Opsional. Gambar diperkecil sebelum disimpan di browser.</span><img class="photo-preview" id="photo-preview" alt="Pratinjau foto temuan"></div>
+              </div>
+              <div class="form-actions"><button class="button-secondary" type="reset">Bersihkan</button><button class="button-primary" type="submit">Simpan temuan</button></div>
+            </form>
+            <aside class="panel note-card">
+              <div class="note-icon">⌖</div><h3>Petunjuk pengisian</h3>
+              <p>Koordinat bisa diisi otomatis dengan satu kali tekan tombol GPS atau dimasukkan manual.</p>
+              <ul><li>Aktifkan GPS perangkat dan izinkan lokasi untuk browser.</li><li>Jika diminta, tekan “Izinkan” pada permintaan akses lokasi.</li><li>GPS memerlukan browser dengan koneksi aman (HTTPS atau localhost).</li><li>Latitude: −90 sampai 90; longitude: −180 sampai 180.</li><li>Tampilan menyesuaikan otomatis untuk PC dan HP.</li><li>Foto opsional; kategori suhu hanya indikator awal.</li></ul>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="recap-view">
+          <div class="welcome"><div><h2>Rekap data inspeksi</h2><p>Cari, tinjau, dan ekspor catatan pengukuran.</p></div></div>
+          <section class="panel">
+            <div class="panel-head"><div><h3 class="panel-title">Daftar temuan</h3><p class="panel-caption">Filter berdasarkan periode atau ULP</p></div>
+              <div class="filter-row">
+                <input id="filter-search" type="search" aria-label="Cari ULP atau nomor tiang" placeholder="Cari ULP / tiang">
+                <input id="filter-from" type="date" aria-label="Tanggal mulai">
+                <input id="filter-to" type="date" aria-label="Tanggal akhir">
+                <button class="button-secondary" id="export-button" type="button">↓ &nbsp;Ekspor CSV</button>
+              </div>
+            </div>
+            <div class="table-panel"><div class="table-scroll"><table>
+              <thead><tr><th>Tanggal</th><th>ULP</th><th>No. tiang</th><th>Koordinat</th><th>Suhu</th><th>Foto</th><th>Aksi</th></tr></thead>
+              <tbody id="table-body"></tbody>
+            </table></div><div class="table-footer"><span id="table-count">0 data</span><span>Tersimpan lokal; status sinkron ditampilkan setelah konfirmasi server.</span></div></div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      "use strict";
+      var STORAGE_KEY = "thermotrack-findings-v1";
+      var records = [];
+      var map = null;
+      var markerLayer = null;
+      var toastTimer = null;
+      var selectedPhoto = "";
+      var titles = {
+        dashboard: ["Dashboard", "Pantau hasil inspeksi thermovision"],
+        input: ["Input Data", "Catat pengukuran hotspot pada jaringan"],
+        recap: ["Rekap Data", "Tinjau dan ekspor seluruh catatan inspeksi"]
+      };
+
+      function todayISO() {
+        var date = new Date();
+        return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      }
+
+      function escapeHTML(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+
+      function formatDate(value) {
+        if (!value) return "—";
+        var date = new Date(value + "T00:00:00");
+        return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+      }
+
+      function temperatureClass(value) {
+        if (value >= 70) return "danger";
+        if (value >= 50) return "warn";
+        return "normal";
+      }
+
+      function showToast(message, isError) {
+        var toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.className = "toast show" + (isError ? " error" : "");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toast.className = "toast"; }, 3300);
+      }
+
+      function loadRecords() {
+        try {
+          var saved = window.localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            var parsed = JSON.parse(saved);
+            if (!Array.isArray(parsed)) throw new Error("Format data penyimpanan tidak sesuai.");
+            records = parsed.filter(function (item) {
+              return item && typeof item.id === "string" && typeof item.ulp === "string" &&
+                typeof item.pole === "string" && Number.isFinite(Number(item.temperature)) &&
+                Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude));
+            });
+          }
+        } catch (error) {
+          records = [];
+          showToast("Data lokal tidak dapat dibaca. Penyimpanan browser mungkin diblokir atau rusak.", true);
+        }
+      }
+
+      function persistRecords() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          return true;
+        } catch (error) {
+          showToast("Gagal menyimpan. Ruang penyimpanan browser mungkin penuh; coba foto yang lebih kecil.", true);
+          return false;
+        }
+      }
+
+      function toSheetRecord(item) {
+        return {
+          id: item.id,
+          date: item.date,
+          ulp: item.ulp,
+          pole: item.pole,
+          latitude: Number(item.latitude),
+          longitude: Number(item.longitude),
+          temperature: Number(item.temperature),
+          photoAvailable: Boolean(item.photo || item.photoUrl),
+          photoData: item.photo || "",
+          createdAt: item.createdAt || ""
+        };
+      }
+
+      var syncInProgress = false;
+      function sendBatchToSheets(batch) {
+        var recordsToSend = batch.map(toSheetRecord);
+        if (window.google && window.google.script && window.google.script.run) {
+          return new Promise(function (resolve, reject) {
+            window.google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject)
+              .saveRecords(recordsToSend);
+          }).then(function (result) {
+            if (!result || !result.ok) throw new Error("Server tidak mengonfirmasi penyimpanan.");
+            return { confirmed: true, result: result };
+          });
+        }
+        return Promise.reject(new Error("Halaman ini bukan versi Web App Apps Script. Data tetap tersimpan lokal; buka URL Web App untuk sinkronisasi."));
+      }
+
+      function checkSyncStatus() {
+        var status = document.getElementById("sync-status");
+        var note = document.getElementById("sync-note");
+        if (!(window.google && window.google.script && window.google.script.run)) {
+          status.textContent = "Belum terhubung ke Google Sheets";
+          note.textContent = "Buka aplikasi dari URL Web App Apps Script untuk sinkronisasi.";
+          return;
+        }
+        window.google.script.run
+          .withSuccessHandler(function (result) {
+            if (!result || !result.ok) {
+              status.textContent = "Koneksi spreadsheet belum terkonfirmasi";
+              note.textContent = "Periksa konfigurasi spreadsheet pada Apps Script.";
+              return;
+            }
+            status.textContent = "Terhubung ke Google Sheets";
+            note.textContent = "Data baru dan catatan lokal dikirim otomatis.";
+          })
+          .withFailureHandler(function () {
+            status.textContent = "Apps Script perlu diperbarui";
+            note.textContent = "Ganti Code.gs terbaru lalu deploy sebagai New version.";
+          })
+          .getSyncStatus();
+      }
+
+      function syncPendingRecords() {
+        if (syncInProgress) return Promise.resolve(false);
+        var pending = records.filter(function (item) { return !item.synced; });
+        if (!pending.length) return Promise.resolve(true);
+        syncInProgress = true;
+        var batches = [];
+        for (var index = 0; index < pending.length; index += 10) {
+          batches.push(pending.slice(index, index + 10));
+        }
+        var chain = Promise.resolve();
+        batches.forEach(function (batch) {
+          chain = chain.then(function () {
+            return sendBatchToSheets(batch);
+          }).then(function (response) {
+            if (!response.confirmed) {
+              throw new Error("Permintaan terkirim, tetapi belum terkonfirmasi. Buka aplikasi melalui URL Web App Apps Script agar status spreadsheet bisa dipastikan.");
+            }
+            var photoUrls = response.result.photoUrls || {};
+            batch.forEach(function (item) {
+              item.synced = true;
+              if (photoUrls[item.id]) item.photoUrl = photoUrls[item.id];
+            });
+            if (!persistRecords()) throw new Error("Spreadsheet menerima data, tetapi status sinkron lokal gagal disimpan.");
+          });
+        });
+        return chain.then(function () {
+          showToast(pending.length + " data berhasil dikonfirmasi masuk ke spreadsheet.");
+          refresh();
+          return true;
+        }).catch(function (error) {
+          showToast("Sinkronisasi belum terkonfirmasi: " + (error.message || "koneksi bermasalah") + " Data tetap tersimpan di perangkat dan akan dicoba lagi.", true);
+          return false;
+        }).then(function (success) {
+          syncInProgress = false;
+          return success;
+        });
+      }
+
+      function initMap() {
+        var empty = document.getElementById("map-empty");
+        if (!window.L) {
+          empty.querySelector("strong").textContent = "Peta tidak dapat dimuat";
+          empty.querySelector("span").textContent = "Periksa koneksi internet untuk memuat peta dasar.";
+          return;
+        }
+        map = window.L.map("map", { zoomControl: true }).setView([-2.5, 118], 4.5);
+        window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        }).addTo(map);
+        markerLayer = window.L.layerGroup().addTo(map);
+        renderMap();
+      }
+
+      function renderMap() {
+        if (!map || !markerLayer) return;
+        markerLayer.clearLayers();
+        var validRecords = records.filter(function (item) {
+          return Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude));
+        });
+        document.getElementById("map-empty").style.display = validRecords.length ? "none" : "grid";
+        validRecords.forEach(function (item) {
+          var severity = temperatureClass(Number(item.temperature));
+          var color = severity === "danger" ? "#ff7770" : severity === "warn" ? "#ffae57" : "#94c78d";
+          var icon = window.L.divIcon({
+            className: "",
+            html: '<div class="hotspot-marker" style="background:' + color + '"><span>°</span></div>',
+            iconSize: [30, 36],
+            iconAnchor: [15, 32]
+          });
+          var marker = window.L.marker([Number(item.latitude), Number(item.longitude)], { icon: icon });
+          marker.bindPopup(
+            "<strong>" + escapeHTML(item.pole) + "</strong><br>" + escapeHTML(item.ulp) +
+            "<br>" + escapeHTML(formatDate(item.date)) + " · " +
+            escapeHTML(Number(item.temperature).toLocaleString("id-ID")) + " °C"
+          );
+          marker.addTo(markerLayer);
+        });
+      }
+
+      function renderDashboard() {
+        var total = records.length;
+        var todayCount = records.filter(function (item) { return item.date === todayISO(); }).length;
+        var max = records.reduce(function (current, item) {
+          return current === null || Number(item.temperature) > current ? Number(item.temperature) : current;
+        }, null);
+        var counts = { normal: 0, warn: 0, danger: 0 };
+        records.forEach(function (item) { counts[temperatureClass(Number(item.temperature))] += 1; });
+        document.getElementById("metric-total").textContent = total;
+        document.getElementById("metric-today").textContent = todayCount;
+        document.getElementById("metric-max").textContent = max === null ? "—" : max.toLocaleString("id-ID") + "°";
+        document.getElementById("metric-alert").textContent = counts.danger;
+        ["normal", "warn", "danger"].forEach(function (key) {
+          document.getElementById("count-" + key).textContent = counts[key];
+          document.getElementById("bar-" + key).style.width = total ? (counts[key] / total * 100) + "%" : "0%";
+        });
+        var recent = records.slice().sort(function (a, b) {
+          return (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "");
+        }).slice(0, 5);
+        var recentList = document.getElementById("recent-list");
+        if (!recent.length) {
+          recentList.innerHTML = '<div class="recent-empty">Belum ada catatan. Data terbaru akan muncul di sini.</div>';
+        } else {
+          recentList.innerHTML = recent.map(function (item) {
+            var level = temperatureClass(Number(item.temperature));
+            return '<div class="recent-item"><div class="recent-main"><strong>' + escapeHTML(item.pole) +
+              ' · ' + escapeHTML(item.ulp) + '</strong><span>' + escapeHTML(formatDate(item.date)) +
+              '</span></div><span class="temp-pill ' + (level === "normal" ? "" : level) + '">' +
+              escapeHTML(Number(item.temperature).toLocaleString("id-ID")) + ' °C</span></div>';
+          }).join("");
+        }
+        renderMap();
+      }
+
+      function filteredRecords() {
+        var query = document.getElementById("filter-search").value.trim().toLocaleLowerCase("id-ID");
+        var from = document.getElementById("filter-from").value;
+        var to = document.getElementById("filter-to").value;
+        return records.filter(function (item) {
+          var matchesQuery = !query || (item.ulp + " " + item.pole).toLocaleLowerCase("id-ID").indexOf(query) !== -1;
+          var matchesFrom = !from || item.date >= from;
+          var matchesTo = !to || item.date <= to;
+          return matchesQuery && matchesFrom && matchesTo;
+        }).sort(function (a, b) {
+          return (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "");
+        });
+      }
+
+      function renderTable() {
+        var visible = filteredRecords();
+        var body = document.getElementById("table-body");
+        if (!visible.length) {
+          body.innerHTML = '<tr class="empty-row"><td colspan="7">Tidak ada data yang cocok. Silakan input temuan atau ubah filter.</td></tr>';
+        } else {
+          body.innerHTML = visible.map(function (item) {
+            var level = temperatureClass(Number(item.temperature));
+            var photo = item.photo || item.photoUrl
+              ? '<button class="photo-link" type="button" data-photo="' + escapeHTML(item.id) + '">Lihat foto</button>'
+              : '<span style="color:#768174">—</span>';
+            return '<tr><td>' + escapeHTML(formatDate(item.date)) + '</td><td>' + escapeHTML(item.ulp) +
+              '</td><td><div class="pole-cell"><strong>' + escapeHTML(item.pole) + '</strong></div></td><td class="coord">' +
+              escapeHTML(Number(item.latitude).toFixed(5)) + ', ' + escapeHTML(Number(item.longitude).toFixed(5)) +
+              '</td><td><span class="temp-pill ' + (level === "normal" ? "" : level) + '">' +
+              escapeHTML(Number(item.temperature).toLocaleString("id-ID")) + ' °C</span></td><td>' + photo +
+              '</td><td><button class="delete-button" type="button" data-delete="' + escapeHTML(item.id) + '">Hapus</button></td></tr>';
+          }).join("");
+        }
+        document.getElementById("table-count").textContent = visible.length + " dari " + records.length + " data";
+      }
+
+      function setMobileMenu(open) {
+        var sidebar = document.getElementById("sidebar");
+        var menuButton = document.getElementById("mobile-menu-button");
+        sidebar.classList.toggle("open", open);
+        document.getElementById("sidebar-scrim").classList.toggle("show", open);
+        menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+        menuButton.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
+      }
+
+      function refresh() {
+        renderDashboard();
+        renderTable();
+      }
+
+      function showView(name) {
+        setMobileMenu(false);
+        document.querySelectorAll(".view").forEach(function (section) { section.classList.remove("active"); });
+        document.querySelectorAll(".nav-item").forEach(function (button) {
+          button.classList.toggle("active", button.getAttribute("data-view") === name);
+        });
+        document.getElementById(name + "-view").classList.add("active");
+        document.getElementById("page-title").textContent = titles[name][0];
+        document.getElementById("page-subtitle").textContent = titles[name][1];
+        if (name === "dashboard" && map) window.setTimeout(function () { map.invalidateSize(); }, 80);
+        if (name === "recap") renderTable();
+        window.scrollTo(0, 0);
+      }
+
+      function resizeImage(file) {
+        return new Promise(function (resolve, reject) {
+          if (!file.type || file.type.indexOf("image/") !== 0) {
+            reject(new Error("Pilih file gambar yang valid."));
+            return;
+          }
+          var reader = new FileReader();
+          reader.onerror = function () { reject(new Error("Foto tidak dapat dibaca.")); };
+          reader.onload = function () {
+            var image = new Image();
+            image.onerror = function () { reject(new Error("Format foto tidak dapat dibuka.")); };
+            image.onload = function () {
+              var maxSide = 1200;
+              var scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+              var canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(image.width * scale));
+              canvas.height = Math.max(1, Math.round(image.height * scale));
+              var context = canvas.getContext("2d");
+              if (!context) { reject(new Error("Foto tidak dapat diproses di browser ini.")); return; }
+              context.drawImage(image, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL("image/jpeg", 0.78));
+            };
+            image.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function downloadCSV() {
+        var rows = filteredRecords();
+        var header = ["Tanggal", "ULP", "Nomor Tiang", "Latitude", "Longitude", "Suhu (°C)", "Foto"];
+        var csvRows = [header].concat(rows.map(function (item) {
+          return [item.date, item.ulp, item.pole, item.latitude, item.longitude, item.temperature, item.photo ? "Ada" : "Tidak ada"];
+        }));
+        var csv = "\uFEFF" + csvRows.map(function (row) {
+          return row.map(function (value) { return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"'; }).join(",");
+        }).join("\r\n");
+        var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "rekap-hotspot-" + todayISO() + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast(rows.length ? "Rekap CSV berhasil diunduh." : "CSV kosong diunduh karena tidak ada data sesuai filter.");
+      }
+
+      document.querySelectorAll("[data-view]").forEach(function (button) {
+        button.addEventListener("click", function () { showView(button.getAttribute("data-view")); });
+      });
+      document.getElementById("mobile-menu-button").addEventListener("click", function () {
+        setMobileMenu(document.getElementById("mobile-menu-button").getAttribute("aria-expanded") !== "true");
+      });
+      document.getElementById("sidebar-close").addEventListener("click", function () { setMobileMenu(false); });
+      document.getElementById("sidebar-scrim").addEventListener("click", function () { setMobileMenu(false); });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") setMobileMenu(false);
+      });
+      document.querySelectorAll("[data-go]").forEach(function (button) {
+        button.addEventListener("click", function () { showView(button.getAttribute("data-go")); });
+      });
+      document.getElementById("gps-button").addEventListener("click", function () {
+        var button = document.getElementById("gps-button");
+        var status = document.getElementById("location-status");
+        function setLocationStatus(message, isError) {
+          status.textContent = message;
+          status.classList.toggle("error", Boolean(isError));
+        }
+        if (!window.isSecureContext) {
+          setLocationStatus("GPS memerlukan koneksi aman. Buka aplikasi melalui HTTPS atau localhost.", true);
+          showToast("GPS perlu HTTPS atau localhost agar izin lokasi tersedia.", true);
+          return;
+        }
+        if (!navigator.geolocation) {
+          setLocationStatus("Browser ini tidak mendukung akses GPS. Masukkan koordinat secara manual.", true);
+          showToast("Fitur lokasi tidak tersedia di browser ini.", true);
+          return;
+        }
+        button.disabled = true;
+        button.textContent = "Mencari GPS...";
+        setLocationStatus("Mencari lokasi. Pastikan GPS aktif dan izinkan akses lokasi browser.");
+        try {
+          navigator.geolocation.getCurrentPosition(function (position) {
+            document.getElementById("latitude").value = position.coords.latitude.toFixed(6);
+            document.getElementById("longitude").value = position.coords.longitude.toFixed(6);
+            var accuracy = Number(position.coords.accuracy);
+            var accuracyText = Number.isFinite(accuracy) ? " Akurasi ±" + Math.round(accuracy) + " m." : "";
+            setLocationStatus("Lokasi berhasil diambil." + accuracyText);
+            button.disabled = false;
+            button.textContent = "◎ Gunakan GPS";
+          }, function (error) {
+            var message = "Lokasi gagal diambil. Pastikan GPS aktif dan coba lagi.";
+            if (error.code === 1) {
+              message = "Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser.";
+            } else if (error.code === 2) {
+              message = "Lokasi GPS tidak tersedia. Periksa GPS perangkat dan coba lagi.";
+            } else if (error.code === 3) {
+              message = "GPS belum merespons. Pastikan GPS aktif lalu coba lagi.";
+            }
+            setLocationStatus(message, true);
+            showToast(message, true);
+            button.disabled = false;
+            button.textContent = "◎ Gunakan GPS";
+          }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        } catch (error) {
+          var message = "Akses GPS gagal. Periksa izin lokasi dan keamanan koneksi browser.";
+          setLocationStatus(message, true);
+          showToast(message, true);
+          button.disabled = false;
+          button.textContent = "◎ Gunakan GPS";
+        }
+      });
+      document.getElementById("fit-map").addEventListener("click", function () {
+        if (!map) { showToast("Peta belum tersedia. Periksa koneksi internet.", true); return; }
+        var points = records.map(function (item) { return [Number(item.latitude), Number(item.longitude)]; })
+          .filter(function (point) { return Number.isFinite(point[0]) && Number.isFinite(point[1]); });
+        if (points.length === 1) map.setView(points[0], 14);
+        else if (points.length > 1) map.fitBounds(points, { padding: [35, 35], maxZoom: 14 });
+        else map.setView([-2.5, 118], 4.5);
+      });
+
+      var photoInput = document.getElementById("photo");
+      photoInput.addEventListener("change", async function () {
+        var file = photoInput.files && photoInput.files[0];
+        selectedPhoto = "";
+        var preview = document.getElementById("photo-preview");
+        preview.style.display = "none";
+        if (!file) return;
+        if (file.size > 15 * 1024 * 1024) {
+          photoInput.value = "";
+          showToast("Ukuran foto maksimal 15 MB.", true);
+          return;
+        }
+        try {
+          selectedPhoto = await resizeImage(file);
+          preview.src = selectedPhoto;
+          preview.style.display = "block";
+        } catch (error) {
+          photoInput.value = "";
+          showToast(error.message || "Foto gagal diproses.", true);
+        }
+      });
+
+      var form = document.getElementById("finding-form");
+      form.addEventListener("reset", function () {
+        window.setTimeout(function () {
+          document.getElementById("date").value = todayISO();
+          selectedPhoto = "";
+          document.getElementById("photo-preview").style.display = "none";
+          document.getElementById("location-status").textContent = "Aktifkan GPS perangkat dan izinkan akses lokasi di browser, lalu tekan sekali.";
+          document.getElementById("location-status").classList.remove("error");
+        }, 0);
+      });
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        var latitude = Number(document.getElementById("latitude").value);
+        var longitude = Number(document.getElementById("longitude").value);
+        var temperature = Number(document.getElementById("temperature").value);
+        if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+            !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+          showToast("Koordinat tidak valid. Periksa rentang latitude dan longitude.", true);
+          return;
+        }
+        if (!Number.isFinite(temperature)) {
+          showToast("Suhu harus berupa angka yang valid.", true);
+          return;
+        }
+        var item = {
+          id: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+          ulp: document.getElementById("ulp").value.trim(),
+          date: document.getElementById("date").value,
+          pole: document.getElementById("pole").value.trim(),
+          latitude: latitude,
+          longitude: longitude,
+          temperature: temperature,
+          photo: selectedPhoto,
+          createdAt: new Date().toISOString()
+        };
+        if (!item.ulp || !item.pole || !item.date) {
+          showToast("Lengkapi kolom wajib sebelum menyimpan.", true);
+          return;
+        }
+        records.unshift(item);
+        if (!persistRecords()) {
+          records.shift();
+          return;
+        }
+        form.reset();
+        showToast("Data tersimpan di perangkat. Menyinkronkan ke spreadsheet...");
+        refresh();
+        showView("dashboard");
+        syncPendingRecords();
+      });
+
+      document.getElementById("filter-search").addEventListener("input", renderTable);
+      document.getElementById("filter-from").addEventListener("change", renderTable);
+      document.getElementById("filter-to").addEventListener("change", renderTable);
+      document.getElementById("export-button").addEventListener("click", downloadCSV);
+      document.getElementById("table-body").addEventListener("click", function (event) {
+        var photoButton = event.target.closest("[data-photo]");
+        if (photoButton) {
+          var photoRecord = records.find(function (item) { return item.id === photoButton.getAttribute("data-photo"); });
+          if (photoRecord && (photoRecord.photo || photoRecord.photoUrl)) {
+            var imageWindow = window.open();
+            if (!imageWindow) { showToast("Izinkan pop-up browser untuk melihat foto.", true); return; }
+            imageWindow.document.write("<title>Foto temuan</title><img src=\"" +
+              (photoRecord.photo || photoRecord.photoUrl).replace(/"/g, "&quot;") +
+              "\" alt=\"Foto temuan\" style=\"max-width:100%;height:auto;display:block;margin:auto\">");
+            imageWindow.document.close();
+          }
+          return;
+        }
+        var deleteButton = event.target.closest("[data-delete]");
+        if (deleteButton) {
+          var id = deleteButton.getAttribute("data-delete");
+          var record = records.find(function (item) { return item.id === id; });
+          if (!record || !window.confirm("Hapus catatan " + record.pole + " dari " + record.ulp + "?")) return;
+          var previous = records;
+          records = records.filter(function (item) { return item.id !== id; });
+          if (!persistRecords()) { records = previous; return; }
+          showToast("Catatan berhasil dihapus.");
+          refresh();
+        }
+      });
+
+      document.getElementById("today-label").textContent = new Intl.DateTimeFormat("id-ID", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      }).format(new Date());
+      var runningInAppsScript = Boolean(window.google && window.google.script && window.google.script.run);
+      document.getElementById("sync-status").textContent = runningInAppsScript
+        ? "Terhubung ke Google Sheets"
+        : "Belum terkonfirmasi ke Sheets";
+      document.getElementById("sync-note").textContent = runningInAppsScript
+        ? "Data baru dan catatan lokal dikirim otomatis."
+        : "Buka aplikasi dari URL Web App Apps Script untuk konfirmasi sinkron.";
+      document.getElementById("date").value = todayISO();
+      loadRecords();
+      initMap();
+      refresh();
+      checkSyncStatus();
+      window.addEventListener("online", syncPendingRecords);
+      syncPendingRecords();
+    }());
+  </script>
+</body>
+</html>
