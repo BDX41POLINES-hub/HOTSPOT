@@ -28,6 +28,83 @@ function getSyncStatus() {
   return { ok: true, sheetName: SHEET_NAME };
 }
 
+function getRecords() {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    var spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    if (!sheet || sheet.getLastRow() < 2) return [];
+    ensureHeaders(sheet);
+
+    return sheet.getRange(2, 1, sheet.getLastRow() - 1, HEADERS.length).getValues()
+      .map(function (row, index) {
+        var id = String(row[0] || "");
+        if (!id) return null;
+        var date = sheetDateToISO(row[1]);
+        var latitude = Number(row[4]);
+        var longitude = Number(row[5]);
+        var temperature = Number(row[6]);
+        if (!date || !String(row[2] || "") || !String(row[3] || "") ||
+            !isFinite(latitude) || !isFinite(longitude) || !isFinite(temperature)) {
+          throw new Error("Data pada baris " + (index + 2) + " di spreadsheet tidak valid.");
+        }
+        var photoUrl = String(row[7] || "").trim();
+        if (photoUrl.indexOf("https://drive.google.com/") !== 0) photoUrl = "";
+        var createdAt = row[8] instanceof Date ? row[8].toISOString() : String(row[8] || "");
+        return {
+          id: id,
+          date: date,
+          ulp: String(row[2]),
+          pole: String(row[3]),
+          latitude: latitude,
+          longitude: longitude,
+          temperature: temperature,
+          photoUrl: photoUrl,
+          photoAvailable: Boolean(photoUrl),
+          createdAt: createdAt,
+          synced: true
+        };
+      })
+      .filter(function (record) { return record !== null; });
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
+function deleteRecord(recordId) {
+  if (typeof recordId !== "string" || !recordId || recordId.length > 100) {
+    throw new Error("ID catatan tidak valid.");
+  }
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    var spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    if (!sheet || sheet.getLastRow() < 2) return { ok: true, deleted: false };
+    ensureHeaders(sheet);
+    var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+    var deleted = false;
+    for (var index = ids.length - 1; index >= 0; index--) {
+      if (ids[index][0] === recordId) {
+        sheet.deleteRow(index + 2);
+        deleted = true;
+      }
+    }
+    return { ok: true, deleted: deleted };
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
 function doPost(event) {
   var payload;
   try {
@@ -176,6 +253,14 @@ function ensureHeaders(sheet) {
     }
     throw new Error("Baris header pada sheet Data Hotspot tidak sesuai.");
   }
+}
+
+function sheetDateToISO(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  var text = String(value || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
 }
 
 function savePhoto(record) {

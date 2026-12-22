@@ -578,7 +578,7 @@
             <div class="table-panel"><div class="table-scroll"><table>
               <thead><tr><th>Tanggal</th><th>ULP</th><th>No. tiang</th><th>Koordinat</th><th>Suhu</th><th>Foto</th><th>Aksi</th></tr></thead>
               <tbody id="table-body"></tbody>
-            </table></div><div class="table-footer"><span id="table-count">0 data</span><span>Tersimpan lokal; status sinkron ditampilkan setelah konfirmasi server.</span></div></div>
+            </table></div><div class="table-footer"><span id="table-count">0 data</span><span>Saat memakai Web App, rekap dimuat dari Sheets untuk semua perangkat.</span></div></div>
           </section>
         </section>
       </div>
@@ -709,13 +709,63 @@
               return;
             }
             status.textContent = "Terhubung ke Google Sheets";
-            note.textContent = "Data baru dan catatan lokal dikirim otomatis.";
+            note.textContent = "Rekap dimuat dari Sheets; data baru disinkronkan otomatis.";
           })
           .withFailureHandler(function () {
             status.textContent = "Apps Script perlu diperbarui";
             note.textContent = "Ganti Code.gs terbaru lalu deploy sebagai New version.";
           })
           .getSyncStatus();
+      }
+
+      var recordsLoadInProgress = false;
+      function loadRecordsFromSheets() {
+        if (!(window.google && window.google.script && window.google.script.run)) return Promise.resolve(false);
+        if (recordsLoadInProgress) return Promise.resolve(false);
+        recordsLoadInProgress = true;
+        var pendingIdsAtLoad = Object.create(null);
+        records.forEach(function (item) {
+          if (!item.synced) pendingIdsAtLoad[item.id] = true;
+        });
+        return new Promise(function (resolve, reject) {
+          window.google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            .getRecords();
+        }).then(function (serverRecords) {
+          if (!Array.isArray(serverRecords)) throw new Error("Format data dari spreadsheet tidak sesuai.");
+          var localById = Object.create(null);
+          records.forEach(function (item) { localById[item.id] = item; });
+          var serverIds = Object.create(null);
+          var merged = serverRecords.map(function (serverRecord) {
+            if (!serverRecord || typeof serverRecord.id !== "string" || !serverRecord.id) {
+              throw new Error("Ada catatan spreadsheet dengan ID tidak valid.");
+            }
+            serverIds[serverRecord.id] = true;
+            var localRecord = localById[serverRecord.id];
+            if (!localRecord) return serverRecord;
+            return Object.assign({}, localRecord, serverRecord, {
+              photo: localRecord.photo || "",
+              photoUrl: serverRecord.photoUrl || localRecord.photoUrl || "",
+              photoAvailable: Boolean(localRecord.photo || serverRecord.photoUrl),
+              createdAt: serverRecord.createdAt || localRecord.createdAt || "",
+              synced: true
+            });
+          });
+          records.filter(function (item) {
+            return !serverIds[item.id] && (!item.synced || pendingIdsAtLoad[item.id]);
+          }).forEach(function (item) { merged.push(item); });
+          records = merged;
+          persistRecords();
+          refresh();
+          return true;
+        }).catch(function (error) {
+          showToast("Rekap gagal dimuat dari spreadsheet: " + (error.message || "periksa koneksi dan izin Apps Script."), true);
+          return false;
+        }).then(function (success) {
+          recordsLoadInProgress = false;
+          return success;
+        });
       }
 
       function syncPendingRecords() {
@@ -909,7 +959,7 @@
         document.getElementById("page-title").textContent = titles[name][0];
         document.getElementById("page-subtitle").textContent = titles[name][1];
         if (name === "dashboard" && map) window.setTimeout(function () { map.invalidateSize(); }, 80);
-        if (name === "recap") renderTable();
+        if (name === "recap") loadRecordsFromSheets();
         window.scrollTo(0, 0);
       }
 
@@ -945,7 +995,7 @@
         var rows = filteredRecords();
         var header = ["Tanggal", "ULP", "Nomor Tiang", "Latitude", "Longitude", "Suhu (°C)", "Foto"];
         var csvRows = [header].concat(rows.map(function (item) {
-          return [item.date, item.ulp, item.pole, item.latitude, item.longitude, item.temperature, item.photo ? "Ada" : "Tidak ada"];
+          return [item.date, item.ulp, item.pole, item.latitude, item.longitude, item.temperature, item.photo || item.photoUrl ? "Ada" : "Tidak ada"];
         }));
         var csv = "\uFEFF" + csvRows.map(function (row) {
           return row.map(function (value) { return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"'; }).join(",");
@@ -1133,12 +1183,42 @@
         if (deleteButton) {
           var id = deleteButton.getAttribute("data-delete");
           var record = records.find(function (item) { return item.id === id; });
-          if (!record || !window.confirm("Hapus catatan " + record.pole + " dari " + record.ulp + "?")) return;
-          var previous = records;
-          records = records.filter(function (item) { return item.id !== id; });
-          if (!persistRecords()) { records = previous; return; }
-          showToast("Catatan berhasil dihapus.");
-          refresh();
+          if (!record) return;
+          var prompt = record.synced
+            ? "Hapus catatan " + record.pole + " dari " + record.ulp + " dari spreadsheet? Perangkat lain akan memperbarui rekap saat dimuat ulang. Foto tetap tersimpan di Drive."
+            : "Hapus catatan lokal " + record.pole + " dari " + record.ulp + "? Catatan ini belum tersinkron ke spreadsheet.";
+          if (!window.confirm(prompt)) return;
+          if (!record.synced) {
+            records = records.filter(function (item) { return item.id !== id; });
+            persistRecords();
+            showToast("Catatan lokal dihapus.");
+            refresh();
+            return;
+          }
+          if (!(window.google && window.google.script && window.google.script.run)) {
+            showToast("Tidak dapat menghapus dari spreadsheet. Buka URL Web App dan coba lagi.", true);
+            return;
+          }
+          deleteButton.disabled = true;
+          window.google.script.run
+            .withSuccessHandler(function (result) {
+              if (!result || !result.ok) {
+                deleteButton.disabled = false;
+                showToast("Server tidak mengonfirmasi penghapusan.", true);
+                return;
+              }
+              records = records.filter(function (item) { return item.id !== id; });
+              persistRecords();
+              showToast(result.deleted
+                ? "Catatan dihapus dari spreadsheet. Rekap perangkat lain berubah saat dimuat ulang; foto tetap di Drive."
+                : "Catatan sudah tidak ada di spreadsheet; salinan lokal dihapus.");
+              refresh();
+            })
+            .withFailureHandler(function (error) {
+              deleteButton.disabled = false;
+              showToast("Gagal menghapus dari spreadsheet: " + (error.message || "coba lagi nanti."), true);
+            })
+            .deleteRecord(id);
         }
       });
 
@@ -1150,15 +1230,17 @@
         ? "Terhubung ke Google Sheets"
         : "Belum terkonfirmasi ke Sheets";
       document.getElementById("sync-note").textContent = runningInAppsScript
-        ? "Data baru dan catatan lokal dikirim otomatis."
+        ? "Rekap dimuat dari Sheets; data baru disinkronkan otomatis."
         : "Buka aplikasi dari URL Web App Apps Script untuk konfirmasi sinkron.";
       document.getElementById("date").value = todayISO();
       loadRecords();
       initMap();
       refresh();
       checkSyncStatus();
-      window.addEventListener("online", syncPendingRecords);
-      syncPendingRecords();
+      window.addEventListener("online", function () {
+        loadRecordsFromSheets().then(syncPendingRecords);
+      });
+      loadRecordsFromSheets().then(syncPendingRecords);
     }());
   </script>
 </body>

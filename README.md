@@ -9,7 +9,8 @@ ThermoTrack adalah aplikasi pencatatan hasil inspeksi hotspot menggunakan thermo
 - Dashboard berisi ringkasan temuan dan peta geospasial.
 - Form input ULP, tanggal, nomor tiang, koordinat GPS, foto, dan suhu temuan.
 - Dropdown ULP: Kudus Kota, Bangsri, Jepara, Pati, Juwana, Rembang, Blora, dan Cepu.
-- Rekap data dengan thumbnail foto kecil yang dapat ditekan untuk melihat foto lebih besar, serta ekspor data.
+- Rekap data dari Google Sheets agar sama di semua perangkat, dengan thumbnail foto dan ekspor.
+- Penghapusan catatan terkonfirmasi ke spreadsheet; file foto yang terkait tetap berada di Google Drive.
 - Tampilan responsif untuk komputer dan ponsel.
 - Tema hijau-keemasan interaktif dan judul dashboard **Dashboard Kudus**.
 - Data disimpan ke Google Sheets; foto diunggah ke Google Drive.
@@ -206,7 +207,7 @@ Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow mem
 
 ## 7. Hal yang perlu dijaga
 
-- Web App saat ini dikonfigurasi agar dapat dibuka oleh siapa pun yang memiliki URL, dan berjalan sebagai akun yang melakukan deployment. Bagikan URL hanya kepada orang yang memang perlu menggunakannya.
+- Web App saat ini dapat dibuka siapa pun yang memiliki URL dan berjalan sebagai akun deployer. Pemegang URL dapat membaca seluruh rekap serta menghapus baris spreadsheet melalui aplikasi. Bagikan URL hanya kepada orang yang berwenang.
 - Jangan mengunggah `.clasp.json`, `.clasprc.json`, token, password, atau isi GitHub secrets ke repositori.
 - Jangan menaruh data pelanggan/rahasia di log, screenshot, atau pesan commit.
 - Jangan mengganti `Script ID`, `deployment ID`, atau spreadsheet tujuan tanpa memahami dampaknya terhadap workflow dan URL aplikasi.
@@ -239,6 +240,13 @@ Tidak perlu membuat deployment Web App baru untuk setiap perubahan. Workflow mem
 - Pastikan membuka URL Web App Apps Script, bukan halaman lokal `file:///...`.
 - Lakukan **Ctrl+F5** atau buka ulang halaman.
 - Pastikan file yang diedit termasuk file aplikasi dan perubahan sudah di-commit serta di-push.
+
+### Input belum terlihat di Rekap Data pada HP
+
+- Buka **Rekap Data** dari URL Web App; halaman akan meminta data terbaru dari spreadsheet.
+- Pastikan barisnya ada di tab `Data Hotspot` dan koneksi internet aktif.
+- Setelah menyimpan, tunggu pesan bahwa data berhasil dikonfirmasi masuk ke spreadsheet.
+- Jika pesan menyebut data masih tersimpan di perangkat, jangan hapus data browser. Buka kembali Web App saat internet tersedia agar sinkronisasi dicoba lagi.
 
 ### GPS tidak mengisi koordinat
 
