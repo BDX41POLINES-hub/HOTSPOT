@@ -9,9 +9,9 @@ ThermoTrack adalah aplikasi pencatatan hasil inspeksi hotspot menggunakan thermo
 - Dashboard berisi ringkasan temuan dan peta geospasial.
 - Form input ULP, tanggal, nomor tiang, koordinat GPS, foto, dan suhu temuan.
 - Dropdown ULP: Kudus Kota, Bangsri, Jepara, Pati, Juwana, Rembang, Blora, dan Cepu.
-- Rekap data dan ekspor.
+- Rekap data dengan thumbnail foto kecil yang dapat ditekan untuk melihat foto lebih besar, serta ekspor data.
 - Tampilan responsif untuk komputer dan ponsel.
-- Warna aksen merah dan judul dashboard **Dashboard Kudus**.
+- Tema hijau-keemasan interaktif dan judul dashboard **Dashboard Kudus**.
 - Data disimpan ke Google Sheets; foto diunggah ke Google Drive.
 - Push ke branch `main` di GitHub menjalankan deploy otomatis ke Apps Script.
 
